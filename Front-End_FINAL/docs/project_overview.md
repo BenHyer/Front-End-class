@@ -1,4 +1,6 @@
-# Multiplayer Trivia Platform
+# Copycat
+
+**Assignment:** Multiplayer Trivia Platform
 
 > Build a live classroom trivia game where instructors create quizzes and players compete using their own devices.
 
