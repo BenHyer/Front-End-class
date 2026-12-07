@@ -6,6 +6,7 @@ import DeckDetailsPage from './pages/DeckDetailsPage'
 import JoinGamePage from './pages/JoinGamePage'
 import GamePage from './pages/GamePage'
 import NotFoundPage from './pages/NotFoundPage'
+import LoginPage from './pages/LoginPage'
 
 const router = createBrowserRouter([
   // Pages inside Layout get the bottom nav.
@@ -16,6 +17,7 @@ const router = createBrowserRouter([
       { path: '/decks', element: <DecksPage /> },
       { path: '/decks/:deckId', element: <DeckDetailsPage /> },
       { path: '/game', element: <JoinGamePage /> },
+      { path: '/login', element: <LoginPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

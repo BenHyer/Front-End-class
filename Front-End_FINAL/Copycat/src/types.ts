@@ -18,3 +18,5 @@ export type Player = {
   socketId: string;
   nickname: string;
 };
+
+export type Admin = { id: string; username: string; email: string };
