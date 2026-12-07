@@ -105,7 +105,7 @@ export default function setupSocket(io: Server) {
         return joined;
       }
       remember(roomCode, joined.playerId);
-      return { ok: true, roomCode, playerId: joined.playerId };
+      return { ok: true, roomCode, playerId: joined.playerId, rejoinToken: joined.rejoinToken };
     });
 
     on("joinRoom", (payload) => {
@@ -123,20 +123,25 @@ export default function setupSocket(io: Server) {
       const result = game.currentPhase === "lobby" ? game.addPlayer(nickname, socket.id) : game.reclaim(nickname, socket.id);
       if (!result.ok) return result;
       remember(roomCode, result.playerId);
-      return { ok: true, roomCode, playerId: result.playerId };
+      return { ok: true, roomCode, playerId: result.playerId, rejoinToken: result.rejoinToken };
     });
 
     // After a refresh or a dropped connection: the browser still has the
-    // room code and player id, so put this new socket back in that spot.
+    // room code, player id and that player's private rejoin token, so put
+    // this new socket back in that spot.
     on("rejoinRoom", (payload) => {
       const roomCode = str(field(payload, "roomCode")).trim().toUpperCase();
       const playerId = str(field(payload, "playerId"));
       const game = games.get(roomCode);
-      if (!game || !game.hasPlayer(playerId)) return { ok: false, error: "That game is no longer available" };
+      if (!game) return { ok: false, error: "That game is no longer available" };
       if (current() && socket.data.playerId !== playerId) return { ok: false, error: "Already in a game" };
 
+      // Replaces any older socket and re-sends everyone's state.
+      const result = game.rejoin(playerId, field(payload, "rejoinToken"), socket.id);
+      if (!result.ok) return result;
       remember(roomCode, playerId);
-      game.setConnected(playerId, socket.id); // replaces any older socket and re-sends everyone's state
+      // e.g. a duplicated tab took over: tell the old tab it's no longer playing.
+      if (result.replacedSocketId) io.to(result.replacedSocketId).emit("replaced");
       return { ok: true, roomCode, playerId };
     });
 

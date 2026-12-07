@@ -96,7 +96,7 @@ describe("LiveGame lobby", () => {
     const { game, ids } = makeGame(["Ann", "Ben"]);
     game.start(ids.Host);
     game.setConnected(ids.Ann, null);
-    assert.deepEqual(game.reclaim("ann", "new-sock"), { ok: true, playerId: ids.Ann });
+    assert.deepEqual(game.reclaim("ann", "new-sock"), { ok: true, playerId: ids.Ann, rejoinToken: game.tokenOf(ids.Ann) });
     assert.equal(game.stateFor(ids.Ann).players.find((p) => p.playerId === ids.Ann)!.isConnected, true);
   });
 

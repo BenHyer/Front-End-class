@@ -27,7 +27,14 @@ export const realClock: Clock = {
 };
 
 export type Result = { ok: true } | { ok: false; error: string };
-export type JoinResult = { ok: true; playerId: string } | { ok: false; error: string };
+// rejoinToken is a secret for this player only (never in any game state):
+// it is what lets a refreshed browser take its spot back.
+export type JoinResult = { ok: true; playerId: string; rejoinToken: string } | { ok: false; error: string };
+export type RejoinResult = { ok: true; replacedSocketId: string | null } | { ok: false; error: string };
+
+// How long a disconnected host has to come back before someone else gets
+// the host controls (so a game can't get stuck without a host).
+export const HOST_GRACE_MS = 30_000;
 
 // What gets saved: passed to the hooks below (socket.ts saves them to the DB).
 export type RoundRecord = {
@@ -54,6 +61,7 @@ type LivePlayer = {
   playerId: string;
   nickname: string;
   socketId: string | null; // null while disconnected
+  rejoinToken: string;
   isHost: boolean;
   score: number;
   roundPoints: number;
@@ -87,6 +95,7 @@ export class LiveGame {
   private timerEndsAt: number | null = null;
   private timedOut = false;
   private cancelTimer: (() => void) | null = null;
+  private cancelHostTimer: (() => void) | null = null;
   private answers = new Map<string, { answerId: string; authorId: string; text: string }>(); // by author
   private choiceOrder: string[] = []; // answerIds, shuffled once per round
   private votes = new Map<string, string>(); // voterId -> answerId
@@ -105,6 +114,8 @@ export class LiveGame {
   dispose(): void {
     this.cancelTimer?.();
     this.cancelTimer = null;
+    this.cancelHostTimer?.();
+    this.cancelHostTimer = null;
   }
 
   get currentPhase(): Phase {
@@ -116,13 +127,23 @@ export class LiveGame {
     return this.players.filter((p) => p.socketId).map((p) => ({ playerId: p.playerId, socketId: p.socketId! }));
   }
 
-  hasPlayer(playerId: string): boolean {
-    return this.players.some((p) => p.playerId === playerId);
-  }
-
   // The socket currently playing as this player (null while disconnected).
   socketOf(playerId: string): string | null {
     return this.find(playerId)?.socketId ?? null;
+  }
+
+  tokenOf(playerId: string): string | null {
+    return this.find(playerId)?.rejoinToken ?? null;
+  }
+
+  // A refreshed or reconnected browser takes its spot back. It must know the
+  // player's secret token; the player id alone is public.
+  rejoin(playerId: string, token: unknown, socketId: string): RejoinResult {
+    const player = this.find(playerId);
+    if (!player || typeof token !== "string" || token !== player.rejoinToken) return fail("That game is no longer available");
+    const replacedSocketId = player.socketId === socketId ? null : player.socketId;
+    this.setConnected(playerId, socketId);
+    return { ok: true, replacedSocketId };
   }
 
   // ---- lobby ----
@@ -132,12 +153,13 @@ export class LiveGame {
     if (!name) return fail("Enter a nickname");
     if (name.length > MAX_NICKNAME) return fail(`Nickname must be ${MAX_NICKNAME} characters or less`);
     if (this.phase !== "lobby") return fail("Game already in progress");
-    if (this.findByNickname(name)) return fail("Nickname already taken");
+    // Someone whose tab closed can take their own spot back with their nickname.
+    if (this.findByNickname(name)) return this.reclaim(name, socketId);
 
-    const player: LivePlayer = { playerId: randomUUID(), nickname: name, socketId, isHost, score: 0, roundPoints: 0 };
+    const player: LivePlayer = { playerId: randomUUID(), nickname: name, socketId, rejoinToken: randomUUID(), isHost, score: 0, roundPoints: 0 };
     this.players.push(player);
     this.onChange();
-    return { ok: true, playerId: player.playerId };
+    return { ok: true, playerId: player.playerId, rejoinToken: player.rejoinToken };
   }
 
   // Leaving the lobby removes you. If the host leaves, the game is over.
@@ -157,19 +179,37 @@ export class LiveGame {
     const player = this.find(playerId);
     if (!player) return;
     player.socketId = socketId;
+    if (player.isHost) this.watchHost(player);
     // Someone leaving may mean everyone left is now done.
     if (!this.advanceIfDone()) this.onChange();
   }
 
-  // After the game starts, a disconnected player can take their spot back
-  // by entering the room code and the same nickname.
+  // A disconnected host gets HOST_GRACE_MS to come back; after that the
+  // host controls pass to the first connected player.
+  private watchHost(host: LivePlayer): void {
+    this.cancelHostTimer?.();
+    this.cancelHostTimer = null;
+    if (host.socketId || this.phase === "finished") return;
+    this.cancelHostTimer = this.clock.setTimeout(() => {
+      this.cancelHostTimer = null;
+      const next = this.players.find((p) => p.socketId && p !== host);
+      if (!host.isHost || host.socketId || !next || this.phase === "finished") return;
+      host.isHost = false;
+      next.isHost = true;
+      this.onChange();
+    }, HOST_GRACE_MS);
+  }
+
+  // A disconnected player can take their spot back by entering the room
+  // code and the same nickname. They get a new token, so whatever browser
+  // had the old one can't take the spot again.
   reclaim(nickname: unknown, socketId: string): JoinResult {
     const player = typeof nickname === "string" ? this.findByNickname(nickname.trim()) : undefined;
     if (!player) return fail("Game already in progress");
     if (player.socketId) return fail("Nickname already taken");
-    player.socketId = socketId;
-    this.onChange();
-    return { ok: true, playerId: player.playerId };
+    player.rejoinToken = randomUUID();
+    this.setConnected(player.playerId, socketId);
+    return { ok: true, playerId: player.playerId, rejoinToken: player.rejoinToken };
   }
 
   start(byPlayerId: string): Result {
@@ -237,7 +277,10 @@ export class LiveGame {
 
   private beginRound(index: number): void {
     this.roundIndex = index;
-    this.turnPlayerId = this.turnOrder[index % this.turnOrder.length];
+    // Whoever is next in turn order, skipping anyone who has left.
+    const n = this.turnOrder.length;
+    const order = Array.from({ length: n }, (_, k) => this.turnOrder[(index + k) % n]);
+    this.turnPlayerId = order.find((id) => this.find(id)?.socketId) ?? order[0];
     const turnPlayer = this.find(this.turnPlayerId)!;
     this.questionText = this.deck.questions[index].text.replaceAll("{player}", turnPlayer.nickname);
     for (const p of this.players) p.roundPoints = 0;
@@ -275,10 +318,10 @@ export class LiveGame {
     return false;
   }
 
-  // The turn player must answer (no timer for them). Everyone else must
-  // answer too, unless time is up or they're disconnected.
+  // The turn player must answer (no timer for them) unless they've left.
+  // Everyone else must answer too, unless time is up or they're disconnected.
   private writingDone(): boolean {
-    if (!this.answers.has(this.turnPlayerId)) return false;
+    if (!this.answers.has(this.turnPlayerId) && this.find(this.turnPlayerId)?.socketId) return false;
     if (this.timedOut) return true;
     return this.players.every((p) => p.playerId === this.turnPlayerId || !p.socketId || this.answers.has(p.playerId));
   }
