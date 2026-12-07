@@ -1,0 +1,3 @@
+- disable the join button on the game screen, when the room code and nickname are empty
+- home screen should have the enter room code, enter nickname and join
+- Once a player has joined, it'll take them to the game screen and will display the lobby of playes who have already joined. Then once the admin starts the game, the game starts
