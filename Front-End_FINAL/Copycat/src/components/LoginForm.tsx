@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../context/auth";
 import { ApiError } from "../api";
+import { nextPath } from "../lib/nextPath";
 
 type Mode = "login" | "signup";
 type Errors = Partial<Record<"login" | "username" | "email" | "password" | "form", string>>;
@@ -48,8 +49,7 @@ export default function LoginForm() {
     try {
       if (mode === "login") await login(fields.login.trim(), fields.password);
       else await signup(fields.username.trim(), fields.email.trim(), fields.password);
-      const next = params.get("next");
-      navigate(next && next.startsWith("/") ? next : "/", { replace: true });
+      navigate(nextPath(params), { replace: true });
     } catch (err) {
       const apiErr = err instanceof ApiError ? err : null;
       setErrors({ ...(apiErr?.errors ?? {}), form: apiErr?.message ?? "Something went wrong" });

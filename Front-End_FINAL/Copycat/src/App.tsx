@@ -7,6 +7,8 @@ import JoinGamePage from './pages/JoinGamePage'
 import GamePage from './pages/GamePage'
 import NotFoundPage from './pages/NotFoundPage'
 import LoginPage from './pages/LoginPage'
+import DeckEditorPage from './pages/DeckEditorPage'
+import ProtectedRoute from './components/ProtectedRoute'
 
 const router = createBrowserRouter([
   // Pages inside Layout get the bottom nav.
@@ -18,6 +20,14 @@ const router = createBrowserRouter([
       { path: '/decks/:deckId', element: <DeckDetailsPage /> },
       { path: '/game', element: <JoinGamePage /> },
       { path: '/login', element: <LoginPage /> },
+      // Admin-only pages: logged-out users are sent to /login.
+      {
+        element: <ProtectedRoute />,
+        children: [
+          { path: '/decks/new', element: <DeckEditorPage /> },
+          { path: '/decks/:deckId/edit', element: <DeckEditorPage /> },
+        ],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
