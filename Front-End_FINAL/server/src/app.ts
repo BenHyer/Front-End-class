@@ -5,7 +5,7 @@
 // on a random port, so they don't need a separately running server.
 // ---------------------------------------------------------------------
 
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import { createServer, type Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
@@ -23,6 +23,13 @@ export function createAppServer(): { httpServer: HttpServer; io: Server } {
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true });
   });
+
+  // Last: turns any thrown/rejected error into a JSON 500.
+  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+    console.error(err);
+    res.status(500).json({ message: "Something went wrong" });
+  };
+  app.use(onError);
 
   const httpServer = createServer(app);
   const io = new Server(httpServer, { cors: { origin: CLIENT_URL } });

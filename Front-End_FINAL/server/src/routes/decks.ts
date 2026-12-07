@@ -1,62 +1,30 @@
 // =====================================================================
 // routes/decks.ts: the /api/decks routes
 // =====================================================================
-// A Router is a mini Express app. index.ts mounts it at "/api/decks", so a
-// path of "/" here means /api/decks and "/:id" means /api/decks/:id.
+// Mounted at "/api/decks" in app.ts, so "/" here is /api/decks.
+// Handlers are async: Express 5 sends rejected promises to the error
+// handler in app.ts, so a DB error becomes a 500 instead of a crash.
 // ---------------------------------------------------------------------
 
-// 1. IMPORTS
-//    - Router from "express"
-//    - your `decks` array from "../data/decks.js"
-
 import { Router } from "express";
-import { decks } from "../data/decks.js";
+import { getDeck, listDecks } from "../db/decksRepo.js";
 
-// 2. CREATE THE ROUTER
-//    - const router = Router()
-const router = Router();    
+const router = Router();
 
-// 3. GET /   (list decks)
-//    - Read an optional topic from req.query.topic.
-//    - If there's a topic, send only the decks with that topic.
-//      Otherwise send all of them.
-//    - The list page doesn't need every question. Consider sending each deck
-//      with a questionCount instead of the full questions array (DeckCard
-//      only shows the count).
-//    - res.json(...) sends the data back as JSON.
-
-router.get("/", (req, res) => {
-  const topic = req.query.topic as string | undefined;
-  if (topic) {
-    const filteredDecks = decks.filter(deck => deck.topic === topic);   
-    res.json(filteredDecks);
-  } else {
-    res.json(decks);
-  }
+// GET /api/decks?topic=Movies  -> list (with questionCount, no questions)
+router.get("/", async (req, res) => {
+  const topic = typeof req.query.topic === "string" ? req.query.topic : undefined;
+  res.json(await listDecks(topic));
 });
 
-// 4. GET /:id   (one deck with its questions)
-//    - Read the id from req.params.id.
-//    - Find the matching deck.
-//    - Not found -> res.status(404).json({ message: "Deck not found" })
-//      The 404 makes TanStack Query treat it as an error, so your
-//      error state shows.
-//    - Found -> res.json(deck)
-
-router.get("/:id", (req, res) => {
-  const id = req.params.id;
-  const deck = decks.find(deck => deck.id === id);
+// GET /api/decks/:id  -> one deck with its questions
+router.get("/:id", async (req, res) => {
+  const deck = await getDeck(req.params.id);
   if (!deck) {
     res.status(404).json({ message: "Deck not found" });
-  } else {
-    res.json(deck);
+    return;
   }
+  res.json(deck);
 });
 
-// 5. EXPORT
-//    - export default router
-
 export default router;
-
-// LATER (step 5, auth): POST /, PUT /:id, DELETE /:id, POST /:id/import,
-// protected by JWT middleware plus an ownership check.

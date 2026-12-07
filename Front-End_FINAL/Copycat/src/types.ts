@@ -1,20 +1,20 @@
-export type Question = {
+// Mirrors server/src/types.ts. Keep them in sync.
+
+export type Question = { id: string; text: string; order: number };
+
+export type DeckSummary = {
   id: string;
-  text: string;
-  order: number;
+  title: string;
+  topic: string;
+  isDefault: boolean;
+  ownerId: string | null; // null for default decks
+  questionCount: number;
 };
 
-export type Deck = {
-    id: string;
-    title: string;
-    topic: string;
-    isDefault: boolean;
-    ownerId: string | null;
-    questions: Question[];
-};
+export type Deck = Omit<DeckSummary, "questionCount"> & { questions: Question[] };
 
 export type Player = {
-    playerId: string;
-    socketId: string;
-    nickname: string;
+  playerId: string;
+  socketId: string;
+  nickname: string;
 };

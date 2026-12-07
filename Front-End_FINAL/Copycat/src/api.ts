@@ -1,8 +1,8 @@
-import type { Deck } from "./types";
+import type { Deck, DeckSummary } from "./types";
 
 const API_BASE_URL = "http://localhost:3001/api";
 
-export async function fetchDecks(): Promise<Deck[]> {
+export async function fetchDecks(): Promise<DeckSummary[]> {
   const response = await fetch(`${API_BASE_URL}/decks`);
   if (!response.ok) {
     throw new Error("Failed to fetch decks");
