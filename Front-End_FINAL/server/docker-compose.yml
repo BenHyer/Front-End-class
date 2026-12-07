@@ -1,0 +1,15 @@
+# Local PostgreSQL for Copycat.  Start: npm run db:up   Stop: docker compose down
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: copycat
+      POSTGRES_PASSWORD: copycat
+      POSTGRES_DB: copycat
+    ports:
+      - "5432:5432"
+    volumes:
+      - copycat-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d   # creates the test database
+volumes:
+  copycat-data:

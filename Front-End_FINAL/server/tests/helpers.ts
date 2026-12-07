@@ -43,3 +43,6 @@ export function nextEvent<T>(socket: Socket, event: string, ms = 2000): Promise<
     });
   });
 }
+
+// Drop and recreate every table in the test database, then seed it.
+export { resetDatabase as resetDb } from "../src/db/reset.js";
