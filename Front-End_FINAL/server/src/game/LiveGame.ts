@@ -10,8 +10,9 @@
 // ---------------------------------------------------------------------
 
 import { randomUUID } from "node:crypto";
-import type { Deck, GameState, Phase, PublicPlayer } from "../types.js";
-import { MAX_NICKNAME, MIN_PLAYERS, WRITING_SECONDS } from "./constants.js";
+import type { Deck, GameState, Phase, PublicPlayer, RevealedAnswer, Standing } from "../types.js";
+import { MAX_ANSWER, MAX_NICKNAME, MIN_PLAYERS, WRITING_SECONDS } from "./constants.js";
+import { rankPlayers, tallyVotes } from "./scoring.js";
 
 export type Clock = { now(): number; setTimeout(fn: () => void, ms: number): () => void };
 
@@ -26,12 +27,25 @@ export const realClock: Clock = {
 export type Result = { ok: true } | { ok: false; error: string };
 export type JoinResult = { ok: true; playerId: string } | { ok: false; error: string };
 
+// What gets saved: passed to the hooks below (socket.ts saves them to the DB).
+export type RoundRecord = {
+  roundNumber: number;
+  questionText: string;
+  turnPlayerId: string;
+  answers: RevealedAnswer[];
+  standings: Standing[]; // overall scores after this round
+};
+export type GameEndRecord = { standings: Standing[]; winnerNickname: string | null };
+
 export type LiveGameOptions = {
   roomCode: string;
   hostAdminId: string;
   deck: Deck;
   clock?: Clock;
-  onChange(): void;
+  onChange(): void; // something visible changed: re-send everyone's state
+  onStart?(players: { playerId: string; nickname: string }[]): void;
+  onRoundEnd?(round: RoundRecord): void;
+  onGameEnd?(result: GameEndRecord): void;
 };
 
 type LivePlayer = {
@@ -60,6 +74,7 @@ export class LiveGame {
   readonly deck: Deck;
   private clock: Clock;
   private onChange: () => void;
+  private hooks: Pick<LiveGameOptions, "onStart" | "onRoundEnd" | "onGameEnd">;
 
   private phase: Phase = "lobby";
   private players: LivePlayer[] = [];
@@ -68,7 +83,12 @@ export class LiveGame {
   private turnPlayerId = "";
   private questionText = "";
   private timerEndsAt: number | null = null;
+  private timedOut = false;
   private cancelTimer: (() => void) | null = null;
+  private answers = new Map<string, { answerId: string; authorId: string; text: string }>(); // by author
+  private choiceOrder: string[] = []; // answerIds, shuffled once per round
+  private votes = new Map<string, string>(); // voterId -> answerId
+  private results: { answers: RevealedAnswer[]; standings: Standing[] } | null = null;
 
   constructor(options: LiveGameOptions) {
     this.roomCode = options.roomCode;
@@ -76,6 +96,13 @@ export class LiveGame {
     this.deck = options.deck;
     this.clock = options.clock ?? realClock;
     this.onChange = options.onChange;
+    this.hooks = { onStart: options.onStart, onRoundEnd: options.onRoundEnd, onGameEnd: options.onGameEnd };
+  }
+
+  // Stop the timer (when the game is thrown away).
+  dispose(): void {
+    this.cancelTimer?.();
+    this.cancelTimer = null;
   }
 
   get currentPhase(): Phase {
@@ -123,7 +150,8 @@ export class LiveGame {
     const player = this.find(playerId);
     if (!player) return;
     player.socketId = socketId;
-    this.onChange();
+    // Someone leaving may mean everyone left is now done.
+    if (!this.advanceIfDone()) this.onChange();
   }
 
   // After the game starts, a disconnected player can take their spot back
@@ -145,7 +173,56 @@ export class LiveGame {
 
     this.players = this.players.filter((p) => p.socketId);
     this.turnOrder = shuffle(this.players.map((p) => p.playerId));
+    this.hooks.onStart?.(this.players.map((p) => ({ playerId: p.playerId, nickname: p.nickname })));
     this.beginRound(0);
+    return { ok: true };
+  }
+
+  submitAnswer(playerId: string, text: unknown): Result {
+    if (this.phase !== "writing" || !this.find(playerId)) return fail("Not accepting answers right now");
+    if (this.answers.has(playerId)) return fail("Already submitted");
+    if (this.timedOut && playerId !== this.turnPlayerId) return fail("Time's up");
+    const answer = typeof text === "string" ? text.trim() : "";
+    if (!answer) return fail("Write an answer first");
+    if (answer.length > MAX_ANSWER) return fail(`Answers must be ${MAX_ANSWER} characters or less`);
+
+    this.answers.set(playerId, { answerId: randomUUID(), authorId: playerId, text: answer });
+    if (!this.advanceIfDone()) this.onChange();
+    return { ok: true };
+  }
+
+  submitVote(playerId: string, answerId: unknown): Result {
+    if (this.phase !== "choosing" || !this.find(playerId)) return fail("Voting is closed");
+    if (this.votes.has(playerId)) return fail("Already voted");
+    const answer = [...this.answers.values()].find((a) => a.answerId === answerId);
+    if (!answer) return fail("That answer doesn't exist");
+    if (answer.authorId === playerId) return fail("You can't vote for your own answer");
+
+    this.votes.set(playerId, answer.answerId);
+    if (!this.advanceIfDone()) this.onChange();
+    return { ok: true };
+  }
+
+  skipVoting(byPlayerId: string): Result {
+    if (!this.isHost(byPlayerId)) return fail("Only the host can do that");
+    if (this.phase !== "choosing") return fail("Not voting right now");
+    this.endRound();
+    return { ok: true };
+  }
+
+  nextQuestion(byPlayerId: string): Result {
+    if (!this.isHost(byPlayerId)) return fail("Only the host can do that");
+    if (this.phase !== "roundResults") return fail("Finish this round first");
+    if (this.roundIndex + 1 < this.deck.questions.length) this.beginRound(this.roundIndex + 1);
+    else this.finish();
+    return { ok: true };
+  }
+
+  // Works in any phase. A round that wasn't scored yet doesn't count.
+  endGame(byPlayerId: string): Result {
+    if (!this.isHost(byPlayerId)) return fail("Only the host can do that");
+    if (this.phase === "finished") return fail("The game is already over");
+    this.finish();
     return { ok: true };
   }
 
@@ -157,12 +234,115 @@ export class LiveGame {
     const turnPlayer = this.find(this.turnPlayerId)!;
     this.questionText = this.deck.questions[index].text.replaceAll("{player}", turnPlayer.nickname);
     for (const p of this.players) p.roundPoints = 0;
+    this.answers.clear();
+    this.votes.clear();
+    this.choiceOrder = [];
+    this.results = null;
 
     this.phase = "writing";
+    this.timedOut = false;
     this.timerEndsAt = this.clock.now() + WRITING_SECONDS * 1000;
     this.cancelTimer?.();
-    this.cancelTimer = this.clock.setTimeout(() => this.onChange(), WRITING_SECONDS * 1000);
+    this.cancelTimer = this.clock.setTimeout(() => this.onTimeUp(), WRITING_SECONDS * 1000);
     this.onChange();
+  }
+
+  private onTimeUp(): void {
+    this.cancelTimer = null;
+    if (this.phase !== "writing") return;
+    this.timedOut = true;
+    if (!this.advanceIfDone()) this.onChange();
+  }
+
+  // Moves to the next phase if everyone who still counts is done.
+  // Returns true if it moved (the new phase has already called onChange).
+  private advanceIfDone(): boolean {
+    if (this.phase === "writing" && this.writingDone()) {
+      this.beginChoosing();
+      return true;
+    }
+    if (this.phase === "choosing" && this.choosingDone()) {
+      this.endRound();
+      return true;
+    }
+    return false;
+  }
+
+  // The turn player must answer (no timer for them). Everyone else must
+  // answer too, unless time is up or they're disconnected.
+  private writingDone(): boolean {
+    if (!this.answers.has(this.turnPlayerId)) return false;
+    if (this.timedOut) return true;
+    return this.players.every((p) => p.playerId === this.turnPlayerId || !p.socketId || this.answers.has(p.playerId));
+  }
+
+  // Every connected player who has something to vote for has voted.
+  private choosingDone(): boolean {
+    return this.players.every((p) => {
+      if (!p.socketId || this.votes.has(p.playerId)) return true;
+      const canVote = [...this.answers.values()].some((a) => a.authorId !== p.playerId);
+      return !canVote;
+    });
+  }
+
+  private beginChoosing(): void {
+    this.cancelTimer?.();
+    this.cancelTimer = null;
+    this.timerEndsAt = null;
+    this.choiceOrder = shuffle([...this.answers.values()].map((a) => a.answerId));
+    this.phase = "choosing";
+    if (!this.advanceIfDone()) this.onChange();
+  }
+
+  private endRound(): void {
+    const answers = [...this.answers.values()];
+    const points = tallyVotes(this.votes, answers);
+    for (const p of this.players) {
+      p.roundPoints = points.get(p.playerId) ?? 0;
+      p.score += p.roundPoints;
+    }
+    const voteCount = (answerId: string) => [...this.votes.values()].filter((v) => v === answerId).length;
+    const revealed: RevealedAnswer[] = this.choiceOrder.map((answerId) => {
+      const a = answers.find((x) => x.answerId === answerId)!;
+      return {
+        answerId,
+        text: a.text,
+        authorId: a.authorId,
+        authorNickname: this.find(a.authorId)?.nickname ?? "?",
+        votes: voteCount(answerId),
+        isTurnPlayerAnswer: a.authorId === this.turnPlayerId,
+      };
+    });
+    this.results = { answers: revealed, standings: this.standings() };
+    this.phase = "roundResults";
+    this.hooks.onRoundEnd?.({
+      roundNumber: this.roundIndex + 1,
+      questionText: this.questionText,
+      turnPlayerId: this.turnPlayerId,
+      answers: revealed,
+      standings: this.results.standings,
+    });
+    this.onChange();
+  }
+
+  private finish(): void {
+    const wasStarted = this.roundIndex >= 0;
+    this.dispose();
+    this.timerEndsAt = null;
+    // An unscored round (ended mid-writing/choosing) doesn't count.
+    if (this.phase !== "roundResults") for (const p of this.players) p.roundPoints = 0;
+    const standings = this.standings();
+    this.results = { answers: this.phase === "roundResults" ? this.results?.answers ?? [] : [], standings };
+    this.phase = "finished";
+    if (wasStarted) {
+      const winners = standings.filter((s) => s.place === 1).map((s) => s.nickname);
+      this.hooks.onGameEnd?.({ standings, winnerNickname: winners.length ? winners.join(" & ") : null });
+    }
+    this.onChange();
+  }
+
+  private standings(): Standing[] {
+    return rankPlayers(this.players.map((p) => ({ playerId: p.playerId, nickname: p.nickname, score: p.score, roundPoints: p.roundPoints })));
   }
 
   // ---- what each player sees ----
@@ -175,8 +355,8 @@ export class LiveGame {
       score: p.score,
       isHost: p.isHost,
       isConnected: p.socketId !== null,
-      hasSubmitted: false,
-      hasVoted: false,
+      hasSubmitted: this.answers.has(p.playerId),
+      hasVoted: this.votes.has(p.playerId),
     }));
     const inRound = this.phase !== "lobby" && this.roundIndex >= 0;
     return {
@@ -194,8 +374,14 @@ export class LiveGame {
             timerEndsAt: this.timerEndsAt,
           }
         : null,
-      choices: [],
-      results: null,
+      choices:
+        this.phase === "choosing"
+          ? this.choiceOrder.map((answerId) => {
+              const a = [...this.answers.values()].find((x) => x.answerId === answerId)!;
+              return { answerId, text: a.text, isYours: a.authorId === playerId };
+            })
+          : [],
+      results: this.phase === "roundResults" || this.phase === "finished" ? this.results : null,
     };
   }
 
