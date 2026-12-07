@@ -19,7 +19,9 @@ export type Clock = { now(): number; setTimeout(fn: () => void, ms: number): () 
 export const realClock: Clock = {
   now: () => Date.now(),
   setTimeout(fn, ms) {
-    const handle = setTimeout(fn, ms);
+    // unref: a pending game timer alone never keeps the process alive
+    // (the HTTP server does that), so tests and shutdown don't hang.
+    const handle = setTimeout(fn, ms).unref();
     return () => clearTimeout(handle);
   },
 };
