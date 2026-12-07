@@ -2,8 +2,9 @@
 import { createContext, useContext } from "react";
 import type { GameState } from "../types";
 
-export type Ack = { ok: true; roomCode?: string; playerId?: string } | { ok: false; error: string };
-export type Session = { roomCode: string; playerId: string };
+export type Ack = { ok: true; roomCode?: string; playerId?: string; rejoinToken?: string } | { ok: false; error: string };
+// rejoinToken is this player's private key to their spot (player ids are public).
+export type Session = { roomCode: string; playerId: string; rejoinToken: string };
 
 export type GameValue = {
   state: GameState | null; // latest gameState from the server, or null when not in a game

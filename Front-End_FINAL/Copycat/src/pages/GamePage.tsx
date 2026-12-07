@@ -5,7 +5,9 @@
 // for it. Refreshing or pressing Back can't put you in the wrong phase.
 // ---------------------------------------------------------------------
 
+import { useState } from "react";
 import { Navigate } from "react-router";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { useGame } from "../context/game";
 import HostControls from "../components/HostControls";
 import Lobby from "./game/Lobby";
@@ -16,6 +18,7 @@ import FinalResults from "./game/FinalResults";
 
 export default function GamePage() {
   const { state, session, leave } = useGame();
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   if (!session) return <Navigate to="/game" replace />;
 
@@ -49,11 +52,24 @@ export default function GamePage() {
 
         {state?.phase !== "finished" && (
           <div className="text-center">
-            <button onClick={leave} className="text-sm text-slate-400 underline">
+            {/* Mid-game, ask first: a mis-tap shouldn't drop you from the round. */}
+            <button onClick={() => (inRound ? setConfirmLeave(true) : leave())} className="text-sm text-slate-400 underline">
               Leave game
             </button>
           </div>
         )}
+
+        <ConfirmDialog
+          open={confirmLeave}
+          title="Leave this game?"
+          message="You can come back by joining with the same room code and nickname."
+          confirmLabel="Leave"
+          onConfirm={() => {
+            setConfirmLeave(false);
+            leave();
+          }}
+          onCancel={() => setConfirmLeave(false)}
+        />
       </div>
     </div>
   );

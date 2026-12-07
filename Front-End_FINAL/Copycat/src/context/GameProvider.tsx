@@ -19,7 +19,8 @@ const ACK_TIMEOUT_MS = 5000;
 function loadSession(): Session | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "null");
-    return saved && typeof saved.roomCode === "string" && typeof saved.playerId === "string" ? saved : null;
+    const valid = saved && ["roomCode", "playerId", "rejoinToken"].every((key) => typeof saved[key] === "string");
+    return valid ? saved : null;
   } catch {
     return null;
   }
@@ -62,15 +63,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Another tab (e.g. a duplicated one) rejoined as this player.
+    function onReplaced() {
+      saveSession(null);
+      setState(null);
+      toast.error("This game was opened in another tab");
+    }
     socket.on("gameState", setState);
+    socket.on("replaced", onReplaced);
     return () => {
       socket.off("gameState", setState);
+      socket.off("replaced", onReplaced);
     };
-  }, []);
+  }, [saveSession]);
 
   // Rejoin: after a refresh, or whenever Socket.IO reconnects by itself
-  // (phone locked, Wi-Fi dropped), send the saved room code + player id
-  // so the server puts this tab back in its spot.
+  // (phone locked, Wi-Fi dropped), send the saved session so the server
+  // puts this tab back in its spot.
   const sessionRef = useRef(session);
   useEffect(() => {
     sessionRef.current = session;
@@ -80,10 +89,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
     async function onConnect() {
       const saved = sessionRef.current;
       if (!saved) return;
-      const ack: Ack = await socket
-        .timeout(ACK_TIMEOUT_MS)
-        .emitWithAck("rejoinRoom", saved)
-        .catch(() => ({ ok: false, error: "Can't reach the server" }));
+      let ack: Ack;
+      try {
+        ack = await socket.timeout(ACK_TIMEOUT_MS).emitWithAck("rejoinRoom", saved);
+      } catch {
+        // No answer (slow network): keep the session, the next reconnect retries.
+        toast.error("Can't reach the server");
+        return;
+      }
+      // Only a real "no" from the server means the spot is gone.
       if (!ack.ok && sessionRef.current === saved) {
         saveSession(null);
         setState(null);
@@ -99,7 +113,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<GameValue>(() => {
     const enter = (ack: Ack) => {
-      if (ack.ok && ack.roomCode && ack.playerId) saveSession({ roomCode: ack.roomCode, playerId: ack.playerId });
+      if (ack.ok && ack.roomCode && ack.playerId && ack.rejoinToken) {
+        saveSession({ roomCode: ack.roomCode, playerId: ack.playerId, rejoinToken: ack.rejoinToken });
+      }
       return ack;
     };
     return {
