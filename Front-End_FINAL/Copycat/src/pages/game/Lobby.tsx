@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import type { GameState } from "../../types";
 import { useGame } from "../../context/game";
 import PlayerList from "../../components/PlayerList";
@@ -25,6 +26,8 @@ export default function Lobby({ state }: { state: GameState }) {
         <p className="mt-2 text-slate-400">Deck: {state.deckTitle}</p>
       </div>
 
+      <JoinQrCode roomCode={state.roomCode} />
+
       <div className="space-y-2 text-left">
         <h2 className="text-xl font-bold">Players ({state.players.length})</h2>
         <PlayerList players={state.players} youId={state.you.playerId} />
@@ -45,6 +48,16 @@ export default function Lobby({ state }: { state: GameState }) {
       ) : (
         <p className="text-slate-400">Waiting for the host to start…</p>
       )}
+    </div>
+  );
+}
+
+// Scan to open the join page with the room code already filled in.
+function JoinQrCode({ roomCode }: { roomCode: string }) {
+  const joinUrl = `${window.location.origin}/game?code=${roomCode}`;
+  return (
+    <div data-join-url={joinUrl} className="mx-auto w-fit rounded-2xl bg-white p-3">
+      <QRCodeSVG value={joinUrl} size={140} role="img" aria-label={`QR code to join room ${roomCode}`} />
     </div>
   );
 }

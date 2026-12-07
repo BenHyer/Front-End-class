@@ -22,3 +22,13 @@ describe('Lobby', () => {
     expect(await screen.findByText('Need at least 3 players')).toBeInTheDocument()
   })
 })
+
+describe('Lobby QR code', () => {
+  it('shows a QR code that opens the join page with the code filled in', () => {
+    const state = gameState()
+    page(withGame(fakeGame({ state }), <Lobby state={state} />))
+    const qr = screen.getByRole('img', { name: 'QR code to join room ABCD' })
+    expect(qr).toBeInTheDocument()
+    expect(qr.closest('[data-join-url]')).toHaveAttribute('data-join-url', `${location.origin}/game?code=ABCD`)
+  })
+})
