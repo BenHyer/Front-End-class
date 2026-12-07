@@ -46,3 +46,30 @@ export function nextEvent<T>(socket: Socket, event: string, ms = 2000): Promise<
 
 // Drop and recreate every table in the test database, then seed it.
 export { resetDatabase as resetDb } from "../src/db/reset.js";
+
+// Small JSON fetch helper for HTTP tests.
+export async function api(
+  url: string,
+  path: string,
+  { method = "GET", body, token }: { method?: string; body?: unknown; token?: string } = {}
+): Promise<{ status: number; body: any }> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${url}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+
+// Sign up a fresh admin and return its token + admin object.
+export async function signupAdmin(url: string, name = `admin${Math.random().toString(36).slice(2, 8)}`) {
+  const { body } = await api(url, "/api/auth/signup", {
+    method: "POST",
+    body: { username: name, email: `${name}@example.com`, password: "password123" },
+  });
+  return body as { token: string; admin: { id: string; username: string; email: string } };
+}
