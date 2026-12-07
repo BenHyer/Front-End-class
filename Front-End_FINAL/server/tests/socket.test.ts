@@ -1,12 +1,10 @@
 // =====================================================================
 // socket.test.ts: tests for the live lobby (server/src/socket.ts)
 // =====================================================================
-// These connect fake players to the REAL running server, the same way the
-// React app does, and check what the server sends back.
+// These start the real app in-process on a random port, connect fake
+// players the same way the React app does, and check what comes back.
 //
-// Run:
-//   terminal 1:  npm run dev    (the server must be running)
-//   terminal 2:  npm test
+// Run:  npm test   (no separate dev server needed)
 //
 // Uses Node's built-in test runner (node:test), so no test framework to
 // install. socket.io-client is the same package the React app uses.
@@ -14,13 +12,12 @@
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { io, type Socket } from "socket.io-client";
+import type { Socket } from "socket.io-client";
+import { startTestServer, connect as connectTo, nextEvent, type TestServer } from "./helpers.js";
 
-const SERVER_URL = "http://localhost:3001";
 const ROOM = "TEST";
 
-// Random suffix so these fake players never clash with real browser tabs
-// that are also sitting in the TEST room.
+// Random suffix so these fake players never clash with each other.
 const id = Math.random().toString(36).slice(2, 6);
 const ALICE = `Alice-${id}`;
 const BOB = `Bob-${id}`;
@@ -29,33 +26,13 @@ type Player = { playerId: string; socketId: string; nickname: string };
 
 // ---- helpers --------------------------------------------------------
 
+let server: TestServer;
 const sockets: Socket[] = [];
 
-// Connect a new fake player and wait until the connection is open.
-function connect(): Promise<Socket> {
-  const socket = io(SERVER_URL, { transports: ["websocket"], forceNew: true });
+async function connect(): Promise<Socket> {
+  const socket = await connectTo(server.url);
   sockets.push(socket);
-  return new Promise((resolve, reject) => {
-    socket.once("connect", () => resolve(socket));
-    socket.once("connect_error", () =>
-      reject(new Error(`Can't reach ${SERVER_URL}. Is the server running (npm run dev)?`))
-    );
-  });
-}
-
-// Wait for the next time `socket` receives `event`, and return its data.
-// Fails the test if it doesn't arrive within 2 seconds.
-function nextEvent<T>(socket: Socket, event: string): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error(`Timed out waiting for "${event}"`)),
-      2000
-    );
-    socket.once(event, (data: T) => {
-      clearTimeout(timer);
-      resolve(data);
-    });
-  });
+  return socket;
 }
 
 const names = (players: Player[]) => players.map((p) => p.nickname);
@@ -67,12 +44,14 @@ describe("lobby: joining a room", () => {
   let bob: Socket;
 
   before(async () => {
+    server = await startTestServer();
     alice = await connect();
     bob = await connect();
   });
 
-  after(() => {
+  after(async () => {
     sockets.forEach((s) => s.disconnect());
+    await server.close();
   });
 
   it("a player who joins receives the player list with their name", async () => {

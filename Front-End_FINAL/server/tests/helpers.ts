@@ -1,0 +1,45 @@
+// =====================================================================
+// helpers.ts: shared test utilities
+// =====================================================================
+// startTestServer() runs the real app in this process on a random free
+// port, so `npm test` works without a separate `npm run dev`.
+// ---------------------------------------------------------------------
+
+import type { AddressInfo } from "node:net";
+import { io, type Socket } from "socket.io-client";
+import { createAppServer } from "../src/app.js";
+
+export type TestServer = { url: string; close(): Promise<void> };
+
+export async function startTestServer(): Promise<TestServer> {
+  const { httpServer, io: ioServer } = createAppServer();
+  await new Promise<void>((resolve) => httpServer.listen(0, resolve));
+  const { port } = httpServer.address() as AddressInfo;
+  return {
+    url: `http://localhost:${port}`,
+    close: () =>
+      new Promise<void>((resolve) => {
+        ioServer.close(() => resolve());
+      }),
+  };
+}
+
+// Connect a new fake player and wait until the connection is open.
+export function connect(url: string): Promise<Socket> {
+  const socket = io(url, { transports: ["websocket"], forceNew: true });
+  return new Promise((resolve, reject) => {
+    socket.once("connect", () => resolve(socket));
+    socket.once("connect_error", (err) => reject(err));
+  });
+}
+
+// Wait for the next time `socket` receives `event`, and return its data.
+export function nextEvent<T>(socket: Socket, event: string, ms = 2000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Timed out waiting for "${event}"`)), ms);
+    socket.once(event, (data: T) => {
+      clearTimeout(timer);
+      resolve(data);
+    });
+  });
+}
