@@ -14,6 +14,7 @@ import { LiveGame } from "./game/LiveGame.js";
 import { generateRoomCode } from "./game/roomCodes.js";
 import { verifyToken } from "./auth/tokens.js";
 import { getDeck } from "./db/decksRepo.js";
+import { createRecorder } from "./db/gameRecorder.js";
 
 type Reply = { ok: boolean; [key: string]: unknown };
 type Ack = (reply: Reply) => void;
@@ -49,6 +50,7 @@ export default function setupSocket(io: Server) {
       roomCode,
       hostAdminId,
       deck,
+      ...createRecorder(hostAdminId, deck).hooks, // saves results as the game is played
       onChange: () => {
         broadcast(game);
         if (game.currentPhase === "finished" && !cleanupScheduled) {

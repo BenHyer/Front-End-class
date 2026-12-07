@@ -8,8 +8,13 @@
 // ---------------------------------------------------------------------
 
 import { createAppServer } from "./app.js";
+import { markInProgressIncomplete } from "./db/gamesRepo.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
+
+// Games still "in progress" were cut off when the server last stopped.
+const cutOff = await markInProgressIncomplete();
+if (cutOff > 0) console.log(`Marked ${cutOff} interrupted game(s) as incomplete.`);
 
 const { httpServer } = createAppServer();
 

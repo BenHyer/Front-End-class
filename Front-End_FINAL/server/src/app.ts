@@ -11,6 +11,7 @@ import { createServer, type Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import decksRouter from "./routes/decks.js";
 import authRouter from "./routes/auth.js";
+import gamesRouter from "./routes/games.js";
 import setupSocket from "./socket.js";
 
 export const CLIENT_URL = process.env.CLIENT_URL ?? "http://localhost:5173";
@@ -22,6 +23,7 @@ export function createAppServer(): { httpServer: HttpServer; io: Server } {
 
   app.use("/api/auth", authRouter);
   app.use("/api/decks", decksRouter);
+  app.use("/api/games", gamesRouter);
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true });
   });
