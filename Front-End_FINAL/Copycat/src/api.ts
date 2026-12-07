@@ -2,7 +2,7 @@
 // api.ts: every HTTP call to the server (used with TanStack Query)
 // =====================================================================
 
-import type { Admin, Deck, DeckSummary } from "./types";
+import type { Admin, Deck, DeckSummary, GameSummary, SavedGame } from "./types";
 
 export const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? "http://localhost:3001";
 export const TOKEN_KEY = "copycat.token";
@@ -61,3 +61,7 @@ export const createDeckRequest = (input: DeckInput) => apiFetch<Deck>("/decks", 
 export const updateDeckRequest = (id: string, input: DeckInput) =>
   apiFetch<void>(`/decks/${encodeURIComponent(id)}`, { method: "PUT", body: input });
 export const deleteDeckRequest = (id: string) => apiFetch<void>(`/decks/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// ---- game history ----
+export const fetchGames = () => apiFetch<GameSummary[]>("/games");
+export const fetchGame = (id: string) => apiFetch<SavedGame>(`/games/${encodeURIComponent(id)}`);

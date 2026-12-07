@@ -52,3 +52,24 @@ export type GameState = {
   choices: { answerId: string; text: string; isYours: boolean }[];
   results: { answers: RevealedAnswer[]; standings: Standing[] } | null;
 };
+
+// ---- game history (mirrors server/src/db/gamesRepo.ts) ----
+
+export type GameSummary = {
+  id: string;
+  playedAt: string;
+  deckTitle: string;
+  winnerNickname: string | null;
+  status: "inProgress" | "completed" | "incomplete";
+};
+
+export type SavedGame = GameSummary & {
+  hostId: string;
+  players: { nickname: string; score: number; place: number | null }[];
+  rounds: {
+    roundNumber: number;
+    questionText: string;
+    turnPlayerNickname: string;
+    answers: { text: string; authorNickname: string; votes: number; isTurnPlayerAnswer: boolean }[];
+  }[];
+};

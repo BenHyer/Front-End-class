@@ -9,6 +9,8 @@ import NotFoundPage from './pages/NotFoundPage'
 import LoginPage from './pages/LoginPage'
 import DeckEditorPage from './pages/DeckEditorPage'
 import ProtectedRoute from './components/ProtectedRoute'
+import GameHistoryPage from './pages/GameHistoryPage'
+import GameResultsPage from './pages/GameResultsPage'
 
 const router = createBrowserRouter([
   // Pages inside Layout get the bottom nav.
@@ -26,6 +28,8 @@ const router = createBrowserRouter([
         children: [
           { path: '/decks/new', element: <DeckEditorPage /> },
           { path: '/decks/:deckId/edit', element: <DeckEditorPage /> },
+          { path: '/history', element: <GameHistoryPage /> },
+          { path: '/history/:gameId', element: <GameResultsPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

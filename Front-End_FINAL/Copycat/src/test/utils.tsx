@@ -42,7 +42,8 @@ export function mockApi(routes: Record<string, unknown>) {
     const path = new URL(String(input)).pathname.replace(/^\/api/, '')
     if (!(path in routes)) return new Response(JSON.stringify({ message: 'not mocked' }), { status: 404 })
     const value = routes[path] as { status?: number; body?: unknown }
-    const isWrapped = value && typeof value === 'object' && 'status' in value
+    // { status: <number>, body } is a wrapper; a saved game's status: 'completed' is not.
+    const isWrapped = value && typeof value === 'object' && typeof value.status === 'number'
     const status = isWrapped ? value.status! : 200
     const body = isWrapped ? value.body : value
     return new Response(status === 204 ? null : JSON.stringify(body ?? null), { status })
