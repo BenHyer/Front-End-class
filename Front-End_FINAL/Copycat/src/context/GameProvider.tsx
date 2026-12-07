@@ -6,7 +6,8 @@
 // stores the latest gameState it sent and passes requests along.
 // ---------------------------------------------------------------------
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { socket } from "../socket";
 import { TOKEN_KEY } from "../api";
 import type { GameState } from "../types";
@@ -66,6 +67,35 @@ export function GameProvider({ children }: { children: ReactNode }) {
       socket.off("gameState", setState);
     };
   }, []);
+
+  // Rejoin: after a refresh, or whenever Socket.IO reconnects by itself
+  // (phone locked, Wi-Fi dropped), send the saved room code + player id
+  // so the server puts this tab back in its spot.
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  useEffect(() => {
+    async function onConnect() {
+      const saved = sessionRef.current;
+      if (!saved) return;
+      const ack: Ack = await socket
+        .timeout(ACK_TIMEOUT_MS)
+        .emitWithAck("rejoinRoom", saved)
+        .catch(() => ({ ok: false, error: "Can't reach the server" }));
+      if (!ack.ok && sessionRef.current === saved) {
+        saveSession(null);
+        setState(null);
+        toast.error(ack.error);
+      }
+    }
+    socket.on("connect", onConnect);
+    if (sessionRef.current && !socket.connected) socket.connect();
+    return () => {
+      socket.off("connect", onConnect);
+    };
+  }, [saveSession]);
 
   const value = useMemo<GameValue>(() => {
     const enter = (ack: Ack) => {

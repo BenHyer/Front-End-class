@@ -169,3 +169,62 @@ describe("playing", () => {
 function nameOf(players: Record<string, { playerId: string }>, id: string): string {
   return Object.entries(players).find(([, p]) => p.playerId === id)![0];
 }
+
+describe("rejoining after a refresh or dropped connection", () => {
+  // Drive a 3-player game (Host, Ann, Ben) to `phase`.
+  async function gameIn(phase: "lobby" | "writing" | "choosing" | "roundResults") {
+    const g = await gameWith(["Ann", "Ben"]);
+    const host = g.players.Host.socket;
+    if (phase === "lobby") return g;
+    await ask(host, "startGame");
+    if (phase === "writing") return g;
+    const choosing = stateWhere<GameState>(host, (s) => s.phase === "choosing");
+    for (const p of Object.values(g.players)) await ask(p.socket, "submitAnswer", { text: "hello" });
+    await choosing;
+    if (phase === "choosing") return g;
+    const results = stateWhere<GameState>(host, (s) => s.phase === "roundResults");
+    await ask(host, "skipVoting");
+    await results;
+    return g;
+  }
+
+  for (const phase of ["lobby", "writing", "choosing", "roundResults"] as const) {
+    it(`puts the player back in the ${phase} phase with their score`, async () => {
+      const { roomCode, players } = await gameIn(phase);
+      const ann = players.Ann;
+      ann.socket.disconnect();
+      await stateWhere<GameState>(players.Host.socket, (s) => s.players.some((p) => p.playerId === ann.playerId && !p.isConnected));
+
+      const back = await connect();
+      const state = stateWhere<GameState>(back, () => true);
+      assert.deepEqual(await ask(back, "rejoinRoom", { roomCode, playerId: ann.playerId }), { ok: true, roomCode, playerId: ann.playerId });
+      const s = await state;
+      assert.equal(s.phase, phase);
+      assert.equal(s.you.playerId, ann.playerId);
+      assert.equal(s.players.find((p) => p.playerId === ann.playerId)!.isConnected, true);
+    });
+  }
+
+  it("rejects an unknown room or player", async () => {
+    const { roomCode } = await gameWith([]);
+    const s = await connect();
+    assert.deepEqual(await ask(s, "rejoinRoom", { roomCode, playerId: "nope" }), { ok: false, error: "That game is no longer available" });
+    assert.deepEqual(await ask(s, "rejoinRoom", { roomCode: "ZZZZ", playerId: "x" }), { ok: false, error: "That game is no longer available" });
+    assert.equal((await ask(s, "rejoinRoom", null)).ok, false);
+  });
+
+  it("the old connection closing late doesn't mark the rejoined player as gone", async () => {
+    const { roomCode, players } = await gameWith(["Ann", "Ben"]);
+    const old = players.Ann.socket;
+    const fresh = await connect();
+    assert.equal((await ask(fresh, "rejoinRoom", { roomCode, playerId: players.Ann.playerId })).ok, true);
+    // The replaced socket can't act as Ann any more.
+    assert.deepEqual(await ask(old, "leaveGame"), { ok: false, error: "You're not in a game" });
+    old.disconnect();
+    await new Promise((r) => setTimeout(r, 100));
+    const state = stateWhere<GameState>(fresh, () => true);
+    await ask(await connect(), "joinRoom", { roomCode, nickname: "Pokes" }); // triggers a broadcast
+    const ann = (await state).players.find((p) => p.playerId === players.Ann.playerId)!;
+    assert.equal(ann.isConnected, true);
+  });
+});

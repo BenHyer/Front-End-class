@@ -76,10 +76,11 @@ export default function setupSocket(io: Server) {
       });
     }
 
-    // The game and player this socket belongs to, if any.
+    // The game and player this socket is playing as, if any. A socket that
+    // was replaced by a rejoin (e.g. after a refresh) no longer counts.
     function current(): { game: LiveGame; playerId: string } | null {
       const game = games.get(socket.data.roomCode);
-      return game && game.hasPlayer(socket.data.playerId) ? { game, playerId: socket.data.playerId } : null;
+      return game && game.socketOf(socket.data.playerId) === socket.id ? { game, playerId: socket.data.playerId } : null;
     }
 
     function remember(roomCode: string, playerId: string) {
@@ -123,6 +124,20 @@ export default function setupSocket(io: Server) {
       if (!result.ok) return result;
       remember(roomCode, result.playerId);
       return { ok: true, roomCode, playerId: result.playerId };
+    });
+
+    // After a refresh or a dropped connection: the browser still has the
+    // room code and player id, so put this new socket back in that spot.
+    on("rejoinRoom", (payload) => {
+      const roomCode = str(field(payload, "roomCode")).trim().toUpperCase();
+      const playerId = str(field(payload, "playerId"));
+      const game = games.get(roomCode);
+      if (!game || !game.hasPlayer(playerId)) return { ok: false, error: "That game is no longer available" };
+      if (current() && socket.data.playerId !== playerId) return { ok: false, error: "Already in a game" };
+
+      remember(roomCode, playerId);
+      game.setConnected(playerId, socket.id); // replaces any older socket and re-sends everyone's state
+      return { ok: true, roomCode, playerId };
     });
 
     // Actions for a player who is already in a game.

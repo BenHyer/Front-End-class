@@ -120,6 +120,11 @@ export class LiveGame {
     return this.players.some((p) => p.playerId === playerId);
   }
 
+  // The socket currently playing as this player (null while disconnected).
+  socketOf(playerId: string): string | null {
+    return this.find(playerId)?.socketId ?? null;
+  }
+
   // ---- lobby ----
 
   addPlayer(nickname: unknown, socketId: string, isHost = false): JoinResult {
