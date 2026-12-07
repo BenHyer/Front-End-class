@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-rout
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import { AuthProvider } from '../context/AuthProvider'
+import { GameProvider } from '../context/GameProvider'
 
 // Render routes inside every provider the app uses, starting at `path`.
 export function renderRoutes(routes: RouteObject[], path = '/') {
@@ -12,7 +13,9 @@ export function renderRoutes(routes: RouteObject[], path = '/') {
   const utils = render(
     <QueryClientProvider client={client}>
       <AuthProvider>
-        <RouterProvider router={router} />
+        <GameProvider>
+          <RouterProvider router={router} />
+        </GameProvider>
       </AuthProvider>
     </QueryClientProvider>,
   )
@@ -52,4 +55,41 @@ export const ADMIN = { id: 'admin-1', username: 'sam', email: 'sam@example.com' 
 export function loginAs(admin = ADMIN, extraRoutes: Record<string, unknown> = {}) {
   localStorage.setItem('copycat.token', 'test-token')
   return mockApi({ '/auth/me': { admin }, ...extraRoutes })
+}
+
+// ---- live game test helpers ----
+import type { GameState } from '../types'
+import { GameContext, type GameValue } from '../context/game'
+
+export function fakeGame(overrides: Partial<GameValue> = {}): GameValue {
+  return {
+    state: null,
+    session: null,
+    createGame: vi.fn(async () => ({ ok: true as const, roomCode: 'ABCD', playerId: 'p1' })),
+    join: vi.fn(async () => ({ ok: true as const, roomCode: 'ABCD', playerId: 'p1' })),
+    act: vi.fn(async () => ({ ok: true as const })),
+    leave: vi.fn(async () => {}),
+    ...overrides,
+  }
+}
+
+export function withGame(game: GameValue, element: ReactNode) {
+  return <GameContext.Provider value={game}>{element}</GameContext.Provider>
+}
+
+export function gameState(overrides: Partial<GameState> = {}): GameState {
+  return {
+    roomCode: 'ABCD',
+    phase: 'lobby',
+    deckTitle: 'Movies',
+    you: { playerId: 'p1', isHost: false },
+    players: [
+      { playerId: 'p1', nickname: 'Ann', score: 0, isHost: false, isConnected: true, hasSubmitted: false, hasVoted: false },
+      { playerId: 'h', nickname: 'Host', score: 0, isHost: true, isConnected: true, hasSubmitted: false, hasVoted: false },
+    ],
+    round: null,
+    choices: [],
+    results: null,
+    ...overrides,
+  }
 }

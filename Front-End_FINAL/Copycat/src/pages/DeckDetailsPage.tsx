@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { deleteDeckRequest, fetchDeckById } from "../api";
 import { useAuth } from "../context/auth";
+import { useGame } from "../context/game";
 import ConfirmDialog from "../components/ConfirmDialog";
 
 export default function DeckDetailsPage() {
@@ -12,6 +13,18 @@ export default function DeckDetailsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const { createGame } = useGame();
+  const [hosting, setHosting] = useState(false);
+
+  async function hostGame() {
+    setHosting(true);
+    const ack = await createGame(deckId!);
+    if (ack.ok) navigate(`/game/${ack.roomCode}`);
+    else {
+      toast.error(ack.error);
+      setHosting(false);
+    }
+  }
 
   const { data: deck, isPending, isError, error } = useQuery({
     queryKey: ["decks", deckId],
@@ -41,6 +54,16 @@ export default function DeckDetailsPage() {
       <Link to="/decks" className="text-fuchsia-400">← Back to Decks</Link>
       <p className="text-sm text-fuchsia-400">{deck.topic}</p>
       <h1 className="text-3xl font-bold">{deck.title}</h1>
+
+      {admin && (
+        <button
+          onClick={hostGame}
+          disabled={hosting || deck.questions.length === 0}
+          className="w-full rounded-xl bg-fuchsia-500 py-3 text-lg font-bold text-white disabled:opacity-50 sm:w-auto sm:px-8"
+        >
+          {hosting ? "Creating…" : "Host Game"}
+        </button>
+      )}
 
       {isOwner && (
         <div className="flex gap-2">

@@ -13,10 +13,41 @@ export type DeckSummary = {
 
 export type Deck = Omit<DeckSummary, "questionCount"> & { questions: Question[] };
 
-export type Player = {
-  playerId: string;
-  socketId: string;
-  nickname: string;
-};
 
 export type Admin = { id: string; username: string; email: string };
+
+// ---- live game (mirrors server/src/types.ts) ----
+
+export type Phase = "lobby" | "writing" | "choosing" | "roundResults" | "finished";
+
+export type PublicPlayer = {
+  playerId: string;
+  nickname: string;
+  score: number;
+  isHost: boolean;
+  isConnected: boolean;
+  hasSubmitted: boolean;
+  hasVoted: boolean;
+};
+
+export type Standing = { playerId: string; nickname: string; score: number; roundPoints: number; place: number };
+
+export type RevealedAnswer = {
+  answerId: string;
+  text: string;
+  authorId: string;
+  authorNickname: string;
+  votes: number;
+  isTurnPlayerAnswer: boolean;
+};
+
+export type GameState = {
+  roomCode: string;
+  phase: Phase;
+  deckTitle: string;
+  you: { playerId: string; isHost: boolean };
+  players: PublicPlayer[];
+  round: { number: number; total: number; questionText: string; turnPlayerId: string; timerEndsAt: number | null } | null;
+  choices: { answerId: string; text: string; isYours: boolean }[];
+  results: { answers: RevealedAnswer[]; standings: Standing[] } | null;
+};

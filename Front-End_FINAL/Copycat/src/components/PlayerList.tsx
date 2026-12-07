@@ -1,20 +1,25 @@
-import type {Player} from "../types";
+import type { PublicPlayer } from "../types";
 
 export type PlayerListProps = {
-  players: Player[];
+  players: PublicPlayer[];
+  youId?: string;
 };
 
-export default function PlayerList({players}: PlayerListProps) {
+// The players in a game. Disconnected players are faded.
+export default function PlayerList({ players, youId }: PlayerListProps) {
   return (
-    <div className="space-y-2">
+    <ul className="space-y-2">
       {players.map((player) => (
-        <div key={player.playerId} className="flex items-center space-x-2">
-          <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-            <span className="text-white text-sm font-bold">{player.nickname.charAt(0)}</span>
-          </div>
-          <span>{player.nickname}</span>
-        </div>
+        <li key={player.playerId} className={`flex items-center gap-3 ${player.isConnected ? "" : "opacity-40"}`}>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-fuchsia-500 font-bold text-white">
+            {player.nickname.charAt(0).toUpperCase()}
+          </span>
+          <span className="font-medium">{player.nickname}</span>
+          {player.playerId === youId && <span className="text-sm text-slate-400">(you)</span>}
+          {player.isHost && <span className="rounded-full bg-slate-700 px-2 text-xs">host</span>}
+          {!player.isConnected && <span className="text-xs text-slate-400">disconnected</span>}
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
