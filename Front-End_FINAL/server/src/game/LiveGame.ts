@@ -364,6 +364,7 @@ export class LiveGame {
     return {
       roomCode: this.roomCode,
       phase: this.phase,
+      deckId: this.deck.id,
       deckTitle: this.deck.title,
       you: { playerId, isHost: me?.isHost ?? false },
       players,

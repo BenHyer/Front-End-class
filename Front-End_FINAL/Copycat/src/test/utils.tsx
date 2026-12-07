@@ -81,6 +81,7 @@ export function gameState(overrides: Partial<GameState> = {}): GameState {
   return {
     roomCode: 'ABCD',
     phase: 'lobby',
+    deckId: 'movies',
     deckTitle: 'Movies',
     you: { playerId: 'p1', isHost: false },
     players: [

@@ -44,6 +44,7 @@ export type RevealedAnswer = {
 export type GameState = {
   roomCode: string;
   phase: Phase;
+  deckId: string;
   deckTitle: string;
   you: { playerId: string; isHost: boolean };
   players: PublicPlayer[];

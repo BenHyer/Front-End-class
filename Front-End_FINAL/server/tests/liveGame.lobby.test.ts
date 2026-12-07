@@ -26,6 +26,7 @@ describe("LiveGame lobby", () => {
     assert.equal(state.phase, "lobby");
     assert.deepEqual(state.players.map((p) => [p.nickname, p.isHost]), [["Host", true], ["Ann", false]]);
     assert.equal(state.you.isHost, true);
+    assert.equal(state.deckId, "d1"); // the host's Play Again reuses it
     assert.equal(game.stateFor(ids["  Ann  "]).you.isHost, false);
   });
 
