@@ -1,71 +1,157 @@
+// =====================================================================
+// socket.ts: Socket.IO events <-> LiveGame
+// =====================================================================
+// This file only routes messages. The rules live in game/LiveGame.ts.
+//
+// Every request from a client carries an ack callback and gets back
+//   { ok: true, ... }  or  { ok: false, error: "message to show" }
+// Whenever a game changes, each connected player receives "gameState"
+// with only what THEY are allowed to see (LiveGame.stateFor).
+// ---------------------------------------------------------------------
 
-import { Server } from "socket.io";
+import type { Server, Socket } from "socket.io";
+import { LiveGame } from "./game/LiveGame.js";
+import { generateRoomCode } from "./game/roomCodes.js";
+import { verifyToken } from "./auth/tokens.js";
+import { getDeck } from "./db/decksRepo.js";
 
+type Reply = { ok: boolean; [key: string]: unknown };
+type Ack = (reply: Reply) => void;
 
-type LivePlayer = {
-  playerId: string;
-  socketId: string;
-  nickname: string;
-};
+// Finished games stay around a little so players can read the results.
+const FINISHED_GAME_TTL_MS = 10 * 60 * 1000;
 
-const rooms = new Map<string, LivePlayer[]>();
-rooms.set("TEST", []);
+const games = new Map<string, LiveGame>();
 
-// 3. SETUP FUNCTION
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+const field = (payload: unknown, key: string): unknown =>
+  payload && typeof payload === "object" ? (payload as Record<string, unknown>)[key] : undefined;
+
 export default function setupSocket(io: Server) {
-  io.on("connection", (socket) => {
+  function broadcast(game: LiveGame) {
+    for (const { playerId, socketId } of game.connectedPlayers()) {
+      io.to(socketId).emit("gameState", game.stateFor(playerId));
+    }
+  }
 
-    // The payload comes from the network, so don't trust its shape.
-    socket.on("joinRoom", (payload: unknown) => {
-      const { roomCode, nickname } = (payload ?? {}) as { roomCode?: unknown; nickname?: unknown };
-      if (typeof roomCode !== "string" || typeof nickname !== "string") {
-        socket.emit("joinError", "Enter a room code and nickname");
-        return;
+  function scheduleCleanup(game: LiveGame) {
+    setTimeout(() => {
+      if (games.get(game.roomCode) === game) {
+        game.dispose();
+        games.delete(game.roomCode);
       }
-      // One socket = one player. Stops a double click from joining twice.
-      if (socket.data.roomCode) {
-        socket.emit("joinError", "Already in a game");
-        return;
-      }
-      const players = rooms.get(roomCode);
-      if (!players) {
-        socket.emit("joinError", "Room not found");
-        return;
-      }
-      const trimmedNickname = nickname.trim();
-      if (!trimmedNickname) {
-        socket.emit("joinError", "Enter a nickname");
-        return;
-      }
-      const nicknameTaken = players.some(player => player.nickname.toLowerCase() === trimmedNickname.toLowerCase());
-      if (nicknameTaken) {
-        socket.emit("joinError", "Nickname already taken");
-        return;
-      }
+    }, FINISHED_GAME_TTL_MS).unref();
+  }
 
-      const playerId = crypto.randomUUID();
-      const newPlayer: LivePlayer = { playerId, socketId: socket.id, nickname: trimmedNickname };
-      players.push(newPlayer);
-      socket.join(roomCode);
+  function createLiveGame(roomCode: string, hostAdminId: string, deck: NonNullable<Awaited<ReturnType<typeof getDeck>>>) {
+    let cleanupScheduled = false;
+    const game: LiveGame = new LiveGame({
+      roomCode,
+      hostAdminId,
+      deck,
+      onChange: () => {
+        broadcast(game);
+        if (game.currentPhase === "finished" && !cleanupScheduled) {
+          cleanupScheduled = true;
+          scheduleCleanup(game);
+        }
+      },
+    });
+    return game;
+  }
+
+  io.on("connection", (socket: Socket) => {
+    // Wrap a handler: always answer the ack, never crash the server.
+    function on(event: string, handler: (payload: unknown) => Reply | Promise<Reply>) {
+      socket.on(event, async (payload: unknown, ack?: unknown) => {
+        const reply: Ack = typeof ack === "function" ? (ack as Ack) : () => {};
+        try {
+          reply(await handler(payload));
+        } catch (err) {
+          console.error(`socket "${event}" failed:`, err);
+          reply({ ok: false, error: "Something went wrong" });
+        }
+      });
+    }
+
+    // The game and player this socket belongs to, if any.
+    function current(): { game: LiveGame; playerId: string } | null {
+      const game = games.get(socket.data.roomCode);
+      return game && game.hasPlayer(socket.data.playerId) ? { game, playerId: socket.data.playerId } : null;
+    }
+
+    function remember(roomCode: string, playerId: string) {
       socket.data.roomCode = roomCode;
+      socket.data.playerId = playerId;
+    }
 
-      io.to(roomCode).emit("playerList", players);
+    on("createGame", async (payload) => {
+      const admin = verifyToken(field(payload, "token"));
+      if (!admin) return { ok: false, error: "Please log in" };
+      if (current()) return { ok: false, error: "Already in a game" };
+      const deck = await getDeck(str(field(payload, "deckId")));
+      if (!deck) return { ok: false, error: "Deck not found" };
+
+      const roomCode = generateRoomCode(new Set(games.keys()));
+      const game = createLiveGame(roomCode, admin.id, deck);
+      games.set(roomCode, game);
+      const nickname = str(field(payload, "nickname")).trim() || admin.username;
+      const joined = game.addPlayer(nickname.slice(0, 20), socket.id, true);
+      if (!joined.ok) {
+        games.delete(roomCode);
+        return joined;
+      }
+      remember(roomCode, joined.playerId);
+      return { ok: true, roomCode, playerId: joined.playerId };
+    });
+
+    on("joinRoom", (payload) => {
+      const roomCode = str(field(payload, "roomCode")).trim().toUpperCase();
+      const nickname = field(payload, "nickname");
+      if (!roomCode || typeof nickname !== "string") return { ok: false, error: "Enter a room code and nickname" };
+      if (current()) return { ok: false, error: "Already in a game" };
+      const game = games.get(roomCode);
+      if (!game) return { ok: false, error: "Room not found" };
+      if (game.currentPhase === "finished") return { ok: false, error: "That game is over" };
+
+      // Lobby: a new player. Started: take back a disconnected player's spot.
+      // Either way the player is stored with socket.id, so the broadcast
+      // that follows already reaches this socket.
+      const result = game.currentPhase === "lobby" ? game.addPlayer(nickname, socket.id) : game.reclaim(nickname, socket.id);
+      if (!result.ok) return result;
+      remember(roomCode, result.playerId);
+      return { ok: true, roomCode, playerId: result.playerId };
+    });
+
+    // Actions for a player who is already in a game.
+    function action(event: string, run: (game: LiveGame, playerId: string, payload: unknown) => Reply) {
+      on(event, (payload) => {
+        const ctx = current();
+        if (!ctx) return { ok: false, error: "You're not in a game" };
+        return run(ctx.game, ctx.playerId, payload);
+      });
+    }
+
+    action("startGame", (game, id) => game.start(id));
+    action("submitAnswer", (game, id, payload) => game.submitAnswer(id, field(payload, "text")));
+    action("submitVote", (game, id, payload) => game.submitVote(id, field(payload, "answerId")));
+    action("skipVoting", (game, id) => game.skipVoting(id));
+    action("nextQuestion", (game, id) => game.nextQuestion(id));
+    action("endGame", (game, id) => game.endGame(id));
+    action("leaveGame", (game, id) => {
+      game.removePlayer(id);
+      socket.data.roomCode = undefined;
+      socket.data.playerId = undefined;
+      if (game.connectedPlayers().length === 0 && game.currentPhase === "lobby") {
+        game.dispose();
+        games.delete(game.roomCode);
+      }
+      return { ok: true };
     });
 
     socket.on("disconnect", () => {
-      // your logic (step 3)
-        const roomCode = socket.data.roomCode;
-        if (!roomCode) {
-          return;
-        }
-        const players = rooms.get(roomCode);
-        if (players) {
-          const updatedPlayers = players.filter(player => player.socketId !== socket.id);
-          rooms.set(roomCode, updatedPlayers);
-          io.to(roomCode).emit("playerList", updatedPlayers);
-        }
+      const ctx = current();
+      if (ctx) ctx.game.setConnected(ctx.playerId, null);
     });
-
   });
 }
-

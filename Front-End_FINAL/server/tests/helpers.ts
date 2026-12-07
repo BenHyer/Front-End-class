@@ -73,3 +73,25 @@ export async function signupAdmin(url: string, name = `admin${Math.random().toSt
   });
   return body as { token: string; admin: { id: string; username: string; email: string } };
 }
+
+// Emit an event and wait for the server's ack.
+export function ask<T = any>(socket: Socket, event: string, payload?: unknown): Promise<T> {
+  return socket.timeout(2000).emitWithAck(event, payload);
+}
+
+// Wait until `socket` receives a gameState matching `check`.
+export function stateWhere<T>(socket: Socket, check: (state: T) => boolean, ms = 2000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off("gameState", listener);
+      reject(new Error("Timed out waiting for a matching gameState"));
+    }, ms);
+    function listener(state: T) {
+      if (!check(state)) return;
+      clearTimeout(timer);
+      socket.off("gameState", listener);
+      resolve(state);
+    }
+    socket.on("gameState", listener);
+  });
+}
