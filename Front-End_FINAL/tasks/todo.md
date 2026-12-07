@@ -1,6 +1,6 @@
 # Copycat Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 ## Context
 
@@ -97,44 +97,44 @@ type GameState = {
 ### Task 1: In-process test server
 **Files:** Create `server/src/app.ts`, `server/tests/helpers.ts`. Modify `server/src/index.ts` and `server/tests/socket.test.ts`. Change the `test` script in `server/package.json` to `tsx --env-file=.env.test --test tests/*.test.ts`.
 **Produces:** `createAppServer(): { httpServer: http.Server; io: Server }`. `startTestServer(): Promise<{ url: string; close(): Promise<void> }>`, which listens on port 0. `connect(url)` and `nextEvent<T>(socket, event, ms = 2000)` move into the helpers file.
-- [ ] Move the existing lobby tests onto `startTestServer()` (still using the `TEST` room for now). Run `npm test` **with no dev server running**. Expected: PASS.
-- [ ] Commit `test: run socket tests against an in-process server`.
+- [x] Move the existing lobby tests onto `startTestServer()` (still using the `TEST` room for now). Run `npm test` **with no dev server running**. Expected: PASS.
+- [x] Commit `test: run socket tests against an in-process server`.
 
 ### Task 2: Fix the classmate-feedback join bugs
 **Files:** `server/src/socket.ts`, `server/tests/socket.test.ts`, `Copycat/src/pages/JoinGamePage.tsx`.
-- [ ] Failing tests: `joinRoom({})`, `joinRoom(null)` and `{ roomCode: "TEST", nickname: 5 }` each produce a `joinError`, and the server still answers a later valid join. One socket emitting `joinRoom` twice appears once in `playerList`.
-- [ ] Fix it: check `typeof` on the payload and both fields before using them. Ignore the join if `socket.data.roomCode` is already set.
-- [ ] Client: the **Join** button is `disabled={!roomCode.trim() || !nickname.trim() || pending}` and reads "Joining…" while pending. A `joinError` sets `pending` back to false.
-- [ ] Run `npm test` (expect PASS) and `npm run lint && npm run build` in Copycat. Commit `fix: validate joinRoom payload and prevent double join`.
+- [x] Failing tests: `joinRoom({})`, `joinRoom(null)` and `{ roomCode: "TEST", nickname: 5 }` each produce a `joinError`, and the server still answers a later valid join. One socket emitting `joinRoom` twice appears once in `playerList`.
+- [x] Fix it: check `typeof` on the payload and both fields before using them. Ignore the join if `socket.data.roomCode` is already set.
+- [x] Client: the **Join** button is `disabled={!roomCode.trim() || !nickname.trim() || pending}` and reads "Joining…" while pending. A `joinError` sets `pending` back to false.
+- [x] Run `npm test` (expect PASS) and `npm run lint && npm run build` in Copycat. Commit `fix: validate joinRoom payload and prevent double join`.
 
 ### Task 3: Postgres in Docker, schema and seed
 **Files:** Create `server/docker-compose.yml`, `server/db/schema.sql`, `server/db/init/01-test-db.sql`, `server/scripts/db-reset.ts`, `server/src/db/pool.ts`, `server/.env.example`, `server/.env.test`, and `server/tests/db.test.ts`. Rename `src/data/decks.ts` to `src/data/defaultDecks.ts`. Add `pg` and `@types/pg`, plus the scripts `db:up` (`docker compose up -d`) and `db:reset`.
 **Schema** (snake_case, UUID primary keys via `gen_random_uuid()`, except default decks, which keep their text ids. So `decks.id` is TEXT):
 `admins(id, username UNIQUE, email UNIQUE, password_hash, created_at)` · `decks(id TEXT, title, topic, is_default, owner_id → admins ON DELETE CASCADE NULL, created_at)` · `questions(id, deck_id → decks ON DELETE CASCADE, text, "order")` · `games(id, deck_id → decks ON DELETE SET NULL, deck_title, host_id → admins, played_at, status CHECK IN ('inProgress','completed','incomplete'), winner_nickname NULL)` · `game_players(id, game_id CASCADE, nickname, score, place NULL)` · `rounds(id, game_id CASCADE, round_number, question_text, turn_player_id → game_players)` · `round_answers(id, round_id CASCADE, player_id → game_players, text, votes, is_turn_player_answer)`.
 **Produces:** `pool` (a pg Pool). `resetDb()` in the test helpers runs schema.sql and then the seed against `copycat_test`.
-- [ ] Failing test `db.test.ts`: after `resetDb()`, `SELECT count(*) FROM decks WHERE is_default` equals `defaultDecks.length`.
-- [ ] Implement it. Run `npm run db:up`, `npm run db:reset` and then `npm test`. Expected: PASS. Commit `feat: postgres schema, docker compose, seed`.
+- [x] Failing test `db.test.ts`: after `resetDb()`, `SELECT count(*) FROM decks WHERE is_default` equals `defaultDecks.length`.
+- [x] Implement it. Run `npm run db:up`, `npm run db:reset` and then `npm test`. Expected: PASS. Commit `feat: postgres schema, docker compose, seed`.
 
 ### Task 4: Serve decks from the database
 **Files:** Create `server/src/db/decksRepo.ts` and `server/tests/decks.test.ts`. Modify `server/src/routes/decks.ts`, `Copycat/src/types.ts`, `Copycat/src/components/DeckCard.tsx` and `DecksPage.tsx`.
 **Produces:** `listDecks(topic?: string): Promise<DeckSummary[]>` and `getDeck(id: string): Promise<Deck | null>`.
-- [ ] Failing tests: `GET /api/decks` returns every default deck, each with a `questionCount` and no `questions`. `?topic=Movies` returns only Movies decks. `GET /api/decks/nope` returns 404 `{ message: "Deck not found" }`.
-- [ ] Implement it. The routes become `async`, and Express 5 forwards rejected promises to its error handler. Add a JSON error handler in `app.ts` that returns 500 `{ message }`. DeckCard shows `deck.questionCount`.
-- [ ] Verify with tests passing, Copycat building, and the Decks page loading in a browser. Commit.
+- [x] Failing tests: `GET /api/decks` returns every default deck, each with a `questionCount` and no `questions`. `?topic=Movies` returns only Movies decks. `GET /api/decks/nope` returns 404 `{ message: "Deck not found" }`.
+- [x] Implement it. The routes become `async`, and Express 5 forwards rejected promises to its error handler. Add a JSON error handler in `app.ts` that returns 500 `{ message }`. DeckCard shows `deck.questionCount`.
+- [x] Verify with tests passing, Copycat building, and the Decks page loading in a browser. Commit.
 
 ## Phase B: Authentication
 
 ### Task 5: Auth API
 **Files:** Create `server/src/db/adminsRepo.ts`, `src/auth/tokens.ts`, `src/auth/requireAuth.ts`, `src/routes/auth.ts` and `tests/auth.test.ts`. Add `bcryptjs`, `jsonwebtoken` and `@types/jsonwebtoken`.
 **Produces:** `signToken(admin: { id; username }): string` (expires in 7 days) and `verifyToken(token): { id; username } | null`. `requireAuth` sets `req.admin` (declared through Express module augmentation). Routes: `POST /api/auth/signup { username, email, password }` returns 201 `{ token, admin }`. `POST /api/auth/login { login, password }` takes a username or an email and returns `{ token, admin }`. `GET /api/auth/me` returns `{ admin }`. The `admin` shape is `{ id, username, email }`.
-- [ ] Failing tests: signup works, and the stored hash is not the password. A duplicate username or email gets 409. Missing fields, a bad email, or a password under 8 chars get 400 with `errors`. Login by username and by email both work. A wrong password gets 401 "Invalid login". `/me` with no token gets 401, and with a token returns the admin.
-- [ ] Implement it, run the tests (expect PASS), and commit.
+- [x] Failing tests: signup works, and the stored hash is not the password. A duplicate username or email gets 409. Missing fields, a bad email, or a password under 8 chars get 400 with `errors`. Login by username and by email both work. A wrong password gets 401 "Invalid login". `/me` with no token gets 401, and with a token returns the admin.
+- [x] Implement it, run the tests (expect PASS), and commit.
 
 ### Task 6: Client auth
 **Files:** Create `Copycat/src/context/AuthContext.tsx`, `components/ProtectedRoute.tsx`, `components/LoginForm.tsx`, `pages/LoginPage.tsx`, `vitest.config.ts` (or a `test` block in vite.config) and `src/test/setup.ts`. Modify `api.ts`, `App.tsx`, `main.tsx` and `components/Layout.tsx`. Add `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/jest-dom` and `@testing-library/user-event`, plus the script `"test": "vitest run"`.
 **Produces:** `apiFetch<T>(path, init?)`, which adds `Authorization: Bearer <token>` from localStorage key `copycat.token` and throws `ApiError { status, message, errors? }`. `useAuth(): { admin | null, token | null, isLoading, login(login, password), signup(...), logout() }`. On startup the app calls `/me` to check the saved token. `<ProtectedRoute>` sends logged-out users to `/login?next=<path>`. The Layout gets a hamburger menu with Game History (admins only) and Login or Logout.
-- [ ] Failing Vitest tests: `ProtectedRoute` sends a logged-out user to `/login` (Acceptance Test 6). `LoginForm` shows field errors for an empty username or password and for a password under 8 chars in signup mode, and shows the server's message on a 401.
-- [ ] Implement it. Run `npm test`, `npm run lint` and `npm run build` (expect PASS). Manual check: sign up, refresh, and you're still logged in. Commit.
+- [x] Failing Vitest tests: `ProtectedRoute` sends a logged-out user to `/login` (Acceptance Test 6). `LoginForm` shows field errors for an empty username or password and for a password under 8 chars in signup mode, and shows the server's message on a 401.
+- [x] Implement it. Run `npm test`, `npm run lint` and `npm run build` (expect PASS). Manual check: sign up, refresh, and you're still logged in. Commit.
 
 ## Phase C: Deck management
 
@@ -142,28 +142,28 @@ type GameState = {
 **Files:** Create `server/src/decks/validate.ts` and `tests/deckValidate.test.ts`. Modify `decksRepo.ts`, `routes/decks.ts` and `tests/decks.test.ts`.
 **Produces:** `validateDeckInput(body): { ok: true; value: { title; topic; questions: string[] } } | { ok: false; errors: Record<string,string> }`, which requires a title (up to 60 chars), a topic (up to 30) and at least one non-empty question (up to 200). `parseQuestionText(text: string): string[]`, which splits on newlines, trims, drops blank lines, and strips a leading `^\d+[.)]\s*`. Repo functions `createDeck(ownerId, input)`, `updateDeck(id, input)` (replaces all questions in a transaction), `deleteDeck(id)` and `appendQuestions(id, texts)`. A helper `loadOwnedDeck(req, res)` returns 404, 403 for a default deck or someone else's, or the deck.
 **Routes:** `POST /` returns 201 `Deck`. `PUT /:id` and `DELETE /:id` return 204. `POST /:id/import { text }` returns the updated `Deck`, or 400 "No questions found". All of them are behind `requireAuth`.
-- [ ] Failing tests: unit tests for both validators. HTTP tests: create works. Edit or delete with no token gets 401. Edit or delete of a default deck, or of another admin's deck, gets 403. An invalid body gets 400. Importing `"1. What is {player}'s pet?\n\n  Fav food of {player}?  "` adds 2 questions.
-- [ ] Implement it, run the tests (expect PASS), and commit.
+- [x] Failing tests: unit tests for both validators. HTTP tests: create works. Edit or delete with no token gets 401. Edit or delete of a default deck, or of another admin's deck, gets 403. An invalid body gets 400. Importing `"1. What is {player}'s pet?\n\n  Fav food of {player}?  "` adds 2 questions.
+- [x] Implement it, run the tests (expect PASS), and commit.
 
 ### Task 8: Deck editor UI
 **Files:** Create `pages/DeckEditorPage.tsx`, `components/QuestionEditor.tsx` and `components/ConfirmDialog.tsx`. Modify `App.tsx` (add `/decks/new` and `/decks/:deckId/edit` inside `ProtectedRoute`), `DeckDetailsPage.tsx`, `DecksPage.tsx`, `api.ts` and `main.tsx` (`<Toaster />` from `sonner`).
 **Behavior:** The editor has title and topic inputs, a list of `QuestionEditor` rows (edit and remove), **Add question**, a `{player}` hint, and **Import .txt**. Import reads the file with `file.text()`, rejects anything that isn't `text/plain` or `.txt`, and adds the questions from `parseQuestionText` (a client copy in `src/lib/parseQuestionText.ts`) into the form before saving. It doesn't call the import route, which is kept for the API. Save runs a `useMutation` and then `invalidateQueries({ queryKey: ["decks"] })`, shows the toast "Deck saved", and navigates to the details page. Deck Details shows **Edit** and **Delete** to the owner (Delete goes through `ConfirmDialog` and shows the toast "Deck deleted"), and **Host Game** to any admin (wired in Task 13). The Decks page shows **Create Deck** to admins.
-- [ ] Failing Vitest tests: the editor shows errors for an empty title and for no questions. Importing a file with 2 lines adds 2 rows. The Delete button is hidden when `ownerId !== admin.id`.
-- [ ] Implement it, run the tests, lint and build. Manual check: create, edit and delete a deck. Commit.
+- [x] Failing Vitest tests: the editor shows errors for an empty title and for no questions. Importing a file with 2 lines adds 2 rows. The Delete button is hidden when `ownerId !== admin.id`.
+- [x] Implement it, run the tests, lint and build. Manual check: create, edit and delete a deck. Commit.
 
 ## Phase D: Live game
 
 ### Task 9: Scoring
 **Files:** `server/src/game/scoring.ts`, `tests/scoring.test.ts`.
 **Produces:** `tallyVotes(votes: Map<voterId, answerId>, answers: { answerId; authorId }[]): Map<authorId, number>` and `rankPlayers(players: { playerId; nickname; score; roundPoints }[]): Standing[]`.
-- [ ] Failing tests: an answer with 3 votes gives its author 3 points (Acceptance Test 4). Scores `[5,5,3]` get places `[1,1,3]`, sorted by score and then by nickname.
-- [ ] Implement it, run the tests (expect PASS), and commit.
+- [x] Failing tests: an answer with 3 votes gives its author 3 points (Acceptance Test 4). Scores `[5,5,3]` get places `[1,1,3]`, sorted by score and then by nickname.
+- [x] Implement it, run the tests (expect PASS), and commit.
 
 ### Task 10: LiveGame, lobby part
 **Files:** `server/src/game/LiveGame.ts`, `constants.ts`, `roomCodes.ts`, `tests/liveGame.lobby.test.ts`.
 **Produces:** `generateRoomCode(taken: Set<string>): string`. `new LiveGame({ roomCode, hostAdminId, deck: Deck, clock?: { now(): number; setTimeout(fn, ms): () => void }, onChange(): void, onRoundEnd?(r), onGameEnd?(r) })`. Methods: `addPlayer(nickname, socketId, isHost=false): { ok, playerId } | { ok:false, error }`, `removePlayer(playerId)`, `setConnected(playerId, socketId | null)`, `reclaim(nickname, socketId)` (only a disconnected player's spot, and only once the game has started), `start(byPlayerId)` and `stateFor(playerId): GameState`. Errors use the exact strings "Nickname already taken", "Enter a nickname", "Game already in progress", "Only the host can do that" and "Need at least 3 players".
-- [ ] Failing tests: nickname rules (trimmed, 20 chars max, duplicates caught regardless of capitals). A join after start gets "Game already in progress". Starting with 2 players fails. On start, disconnected lobby players are dropped. `stateFor` hides other players' answers.
-- [ ] Implement it, run the tests (expect PASS), and commit.
+- [x] Failing tests: nickname rules (trimmed, 20 chars max, duplicates caught regardless of capitals). A join after start gets "Game already in progress". Starting with 2 players fails. On start, disconnected lobby players are dropped. `stateFor` hides other players' answers.
+- [x] Implement it, run the tests (expect PASS), and commit.
 
 ### Task 11: LiveGame, round loop
 **Files:** `LiveGame.ts`, `tests/liveGame.rounds.test.ts` (uses a fake clock).
@@ -173,55 +173,55 @@ type GameState = {
 - Choosing shows the submitted answers shuffled. A voter can't pick their own answer ("You can't vote for your own answer"). Players who didn't submit can still vote. A voter with no valid choice counts as done. It ends when every connected eligible voter has voted, or on `skipVoting`.
 - `roundResults` comes next. Then `nextQuestion` goes to the next round, or to `finished` after the last question. `endGame` works in any phase and goes to `finished`.
 - A second submit gets "Already submitted", and a second vote gets "Already voted". Answer text is trimmed and must be 1–200 chars.
-- [ ] Failing tests, one per rule above. Also Acceptance Test 3 (your own answer is marked `isYours` and the vote is rejected), plus Review Focus 1 (the turn player disconnects, the host calls `endGame`, and the phase becomes `finished` with `onGameEnd` called).
-- [ ] Implement it, run the tests (expect PASS), and commit.
+- [x] Failing tests, one per rule above. Also Acceptance Test 3 (your own answer is marked `isYours` and the vote is rejected), plus Review Focus 1 (the turn player disconnects, the host calls `endGame`, and the phase becomes `finished` with `onGameEnd` called).
+- [x] Implement it, run the tests (expect PASS), and commit.
 
 ### Task 12: Socket layer
 **Files:** Rewrite `server/src/socket.ts`. Replace `tests/socket.test.ts`.
 **Behavior:** A `games: Map<roomCode, LiveGame>` registry. `createGame` checks the token (`verifyToken`) and loads the deck (`getDeck`), then makes a room and adds the host. `joinRoom` uppercases the code. An unknown code gets "Room not found". If the game has started and the nickname matches a disconnected player, it calls `reclaim`. Each socket remembers `{ roomCode, playerId }` in `socket.data`, and a socket already in a game gets "Already in a game". `onChange` sends `stateFor(p)` to every connected player's socket. On disconnect it calls `setConnected(id, null)`. `leaveGame` removes the player while in the lobby. A finished game is deleted from the registry 10 minutes later. Remove the `TEST` room.
-- [ ] Failing integration tests: Acceptance Test 1 ("Room not found"). Acceptance Test 2 (two joins, and the host's `gameState` lists both). `createGame` with no or a bad token fails. A full 3-player round runs from start to roundResults with the right points. A lowercase room code works. Review Focus 2 (a refreshed socket can't take a connected player's nickname).
-- [ ] Implement it, run the tests (expect PASS), and commit.
+- [x] Failing integration tests: Acceptance Test 1 ("Room not found"). Acceptance Test 2 (two joins, and the host's `gameState` lists both). `createGame` with no or a bad token fails. A full 3-player round runs from start to roundResults with the right points. A lowercase room code works. Review Focus 2 (a refreshed socket can't take a connected player's nickname).
+- [x] Implement it, run the tests (expect PASS), and commit.
 
 ### Task 13: Client game connection, Home, and lobby
 **Files:** Create `context/GameContext.tsx`, `components/JoinForm.tsx` and `pages/game/Lobby.tsx`. Modify `HomePage.tsx`, `JoinGamePage.tsx`, `GamePage.tsx`, `DeckDetailsPage.tsx`, `socket.ts` and `main.tsx`.
 **Produces:** `useGame(): { state: GameState | null; createGame(deckId); join(roomCode, nickname); leave(); act(event, payload?): Promise<Ack> }`. The session `{ roomCode, playerId }` is stored in `sessionStorage["copycat.session"]`. Every emit uses `socket.emitWithAck` with a timeout.
 **Behavior:** Home shows a short "how to play" (3 steps), a `JoinForm` (room code, nickname, the disabled and pending states from Task 2), and, for admins, **Create Game**, which opens a deck picker. Deck Details **Host Game** calls `createGame` and goes to `/game/:code`. GamePage shows the view for `state.phase`, and goes to `/game` if there's no state and no session. The Lobby shows a large room code, the `PlayerList` (disconnected players faded), the host's **Start Game** (with the "Need at least 3 players" error), and **Leave**.
-- [ ] Failing Vitest test: `JoinForm` disables its button when the room code or nickname is empty, and while the request is pending.
-- [ ] Implement it. Run the tests, lint and build. Manual check in 3 tabs: the host creates a game, and 2 players join and show up live. Commit.
+- [x] Failing Vitest test: `JoinForm` disables its button when the room code or nickname is empty, and while the request is pending.
+- [x] Implement it. Run the tests, lint and build. Manual check in 3 tabs: the host creates a game, and 2 players join and show up live. Commit.
 
 ### Task 14: Round views
 **Files:** Create `pages/game/WritingPhase.tsx`, `ChoosingPhase.tsx`, `RoundResults.tsx` and `FinalResults.tsx`, and `components/GameTimer.tsx`, `AnswerCard.tsx`, `Leaderboard.tsx` and `HostControls.tsx`.
 **Props:** `Leaderboard({ standings, showRoundPoints, highlightId })`. `AnswerCard({ text, disabled?, selected?, onSelect?, author?, votes?, isTurnPlayerAnswer? })`. `GameTimer({ endsAt })`, which turns red under 10 s and counts down from a `Date.now()` interval. `HostControls({ phase })` shows Start, Skip to Results (choosing), Next Question (roundResults) and End Game (always, behind `ConfirmDialog`). After the player submits or votes, the button reads "Submitted ✓" and "Waiting for other players…" appears. While waiting on the turn player, show "Waiting for {nickname}…". The final screen has **Play Again** (the host makes a new game with the same deck), **Back to Decks** and **Leave**.
-- [ ] Failing Vitest tests: the `AnswerCard` for your own answer is disabled while the others can be clicked (Acceptance Test 3, UI side). `Leaderboard` shows places 1, 1, 3 for a tie and hides round points when `showRoundPoints` is false. `GameTimer` gets a red class under 10 s. Answer text with `<b>` is shown as plain text.
-- [ ] Implement it, run the tests, lint and build. Manual check: a full game in 3–4 tabs, and every tab changes phase together. Commit.
+- [x] Failing Vitest tests: the `AnswerCard` for your own answer is disabled while the others can be clicked (Acceptance Test 3, UI side). `Leaderboard` shows places 1, 1, 3 for a tie and hides round points when `showRoundPoints` is false. `GameTimer` gets a red class under 10 s. Answer text with `<b>` is shown as plain text.
+- [x] Implement it, run the tests, lint and build. Manual check: a full game in 3–4 tabs, and every tab changes phase together. Commit.
 
 ## Phase E: Results and history
 
 ### Task 15: Save games, and the history API
 **Files:** Create `server/src/db/gamesRepo.ts`, `src/routes/games.ts` and `tests/games.test.ts`. Modify `socket.ts` (connect `onRoundEnd` and `onGameEnd`, and create the DB game when the game starts) and `index.ts`.
 **Produces:** `createGameRecord(hostId, deck, players): Promise<{ gameId; playerIds: Map<livePlayerId, dbPlayerId> }>`, `saveRound(gameId, round)`, `finishGame(gameId, standings, winnerNickname)`, `markInProgressIncomplete()`, `listGames(hostId)` (id, playedAt, deckTitle, winnerNickname, status) and `getGame(id)` (rounds with answers, plus the final standings). DB errors are logged and never crash a live game. Routes: `GET /api/games` and `GET /api/games/:id`, which need auth and return 403 if you didn't host that game.
-- [ ] Failing tests: a full game through the repo makes 1 game, N rounds, and answers with vote counts, and its status is `completed`. `markInProgressIncomplete` changes the status. Another admin gets 403 on `/api/games/:id`. After the deck is deleted, `getGame` still returns `deckTitle` and the question text (Review Focus 5).
-- [ ] Implement it, run the tests (expect PASS), and commit.
+- [x] Failing tests: a full game through the repo makes 1 game, N rounds, and answers with vote counts, and its status is `completed`. `markInProgressIncomplete` changes the status. Another admin gets 403 on `/api/games/:id`. After the deck is deleted, `getGame` still returns `deckTitle` and the question text (Review Focus 5).
+- [x] Implement it, run the tests (expect PASS), and commit.
 
 ### Task 16: Game History and Game Results pages
 **Files:** Create `pages/GameHistoryPage.tsx` and `pages/GameResultsPage.tsx`. Modify `App.tsx` (protected `/history` and `/history/:gameId`) and `api.ts`.
 **Behavior:** The history page lists date, deck, winner, and a status badge (Incomplete). The results page shows each round's question and its `AnswerCard`s (author, votes, a "real answer" badge), then the final `Leaderboard`. Both have loading and error states.
-- [ ] Failing Vitest test: GameHistory shows the "Incomplete" badge for an incomplete game (mocked fetch).
-- [ ] Implement it. Run the tests and build. Manual check: Acceptance Test 5. Commit.
+- [x] Failing Vitest test: GameHistory shows the "Incomplete" badge for an incomplete game (mocked fetch).
+- [x] Implement it. Run the tests and build. Manual check: Acceptance Test 5. Commit.
 
 ## Phase F: Reliability
 
 ### Task 17: Rejoining
 **Files:** `server/src/socket.ts`, `context/GameContext.tsx`, `tests/socket.test.ts`.
 **Behavior:** `rejoinRoom({ roomCode, playerId })` ties the new socket to the player, marks them connected, and sends the state. An unknown room or player gets an `{ ok:false }` ack, and the client clears the session. The client sends `rejoinRoom` from the session on every `connect` event (which covers both refresh and auto-reconnect). Disconnected players are already skipped by the Task 11 rules. A disconnected host keeps the game open.
-- [ ] Failing tests: a player who disconnects and rejoins during each phase gets that phase back with their score unchanged. A disconnected non-turn player doesn't block writing or choosing. An unknown playerId fails the rejoin.
-- [ ] Implement it and run the tests. Manual check: refresh a tab during each phase. Commit.
+- [x] Failing tests: a player who disconnects and rejoins during each phase gets that phase back with their score unchanged. A disconnected non-turn player doesn't block writing or choosing. An unknown playerId fails the rejoin.
+- [x] Implement it and run the tests. Manual check: refresh a tab during each phase. Commit.
 
 ## Phase G: Nice-to-haves (only after A–F are green)
-- [ ] **Task 18, theme:** `ThemeContext` adds or removes the `dark` class on `<html>` and saves the choice in localStorage. Use Tailwind 4's `@custom-variant dark` in `index.css`. Put the toggle in the hamburger menu. Test: toggling flips the class.
-- [ ] **Task 19, Duplicate deck:** `POST /api/decks/:id/duplicate` (auth) copies any deck to the caller, titled "Copy of …". Add a button on Deck Details. Tests: 201, and the copy belongs to the caller.
-- [ ] **Task 20, QR code:** use `qrcode.react` in the Lobby to encode `${location.origin}/game?code=XXXX`. `JoinForm` fills in the code from `?code`.
-- [ ] **Task 21, docs:** update the README status table and the run steps (`npm run db:up`, `db:reset`, `.env`), and replace `tasks/todo.md` with this plan's checklist.
+- [x] **Task 18, theme:** `ThemeContext` adds or removes the `dark` class on `<html>` and saves the choice in localStorage. Use Tailwind 4's `@custom-variant dark` in `index.css`. Put the toggle in the hamburger menu. Test: toggling flips the class.
+- [x] **Task 19, Duplicate deck:** `POST /api/decks/:id/duplicate` (auth) copies any deck to the caller, titled "Copy of …". Add a button on Deck Details. Tests: 201, and the copy belongs to the caller.
+- [x] **Task 20, QR code:** use `qrcode.react` in the Lobby to encode `${location.origin}/game?code=XXXX`. `JoinForm` fills in the code from `?code`.
+- [x] **Task 21, docs:** update the README status table and the run steps (`npm run db:up`, `db:reset`, `.env`), and replace `tasks/todo.md` with this plan's checklist.
 
 ---
 
@@ -233,3 +233,13 @@ type GameState = {
 
 ## Execution
 Native in this session, one task at a time with a commit after each, and one fresh review of the whole branch at the end. I recommend this because the tasks share interfaces closely (types → LiveGame → socket → client). One implementer keeps the names consistent, and the tests at each step catch problems early.
+
+---
+
+## Review (2026-12-07)
+
+All 21 tasks done on branch `feature/full-game`, one commit (or more) per task.
+
+- Server: 97 tests (`npm test` in `server/`). Frontend: 38 tests (`npm test` in `Copycat/`). Lint, typecheck and build are clean.
+- Checked in the browser with Playwright: Acceptance Tests 1, 2, 3, 4, 5, 6; a full 4-player, 3-round game; refreshing in every phase; Play Again; light mode.
+- Decisions made along the way ("rulings") and anything deferred are recorded in the final summary.
