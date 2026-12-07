@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams, Link, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { deleteDeckRequest, fetchDeckById } from "../api";
+import { deleteDeckRequest, duplicateDeckRequest, fetchDeckById } from "../api";
 import { useAuth } from "../context/auth";
 import { useGame } from "../context/game";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -44,6 +44,16 @@ export default function DeckDetailsPage() {
     },
   });
 
+  const duplicate = useMutation({
+    mutationFn: () => duplicateDeckRequest(deckId!),
+    onSuccess: async (copy) => {
+      await queryClient.invalidateQueries({ queryKey: ["decks"] });
+      toast.success("Copied! It's your deck now, so edit away.");
+      navigate(`/decks/${copy.id}/edit`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   if (isPending) return <p>Loading deck...</p>;
   if (isError) return <p className="text-red-400">{error.message}</p>;
 
@@ -65,10 +75,19 @@ export default function DeckDetailsPage() {
         </button>
       )}
 
-      {isOwner && (
-        <div className="flex gap-2">
-          <Link to={`/decks/${deck.id}/edit`} className="rounded-xl bg-slate-800 px-4 py-2">Edit</Link>
-          <button onClick={() => setConfirming(true)} className="rounded-xl bg-slate-800 px-4 py-2 text-red-400">Delete</button>
+      {admin && (
+        <div className="flex flex-wrap gap-2">
+          {isOwner && <Link to={`/decks/${deck.id}/edit`} className="rounded-xl bg-slate-800 px-4 py-2">Edit</Link>}
+          <button
+            onClick={() => duplicate.mutate()}
+            disabled={duplicate.isPending}
+            className="rounded-xl bg-slate-800 px-4 py-2 disabled:opacity-50"
+          >
+            Duplicate
+          </button>
+          {isOwner && (
+            <button onClick={() => setConfirming(true)} className="rounded-xl bg-slate-800 px-4 py-2 text-red-400">Delete</button>
+          )}
         </div>
       )}
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import DeckDetailsPage from './DeckDetailsPage'
 import { ADMIN, loginAs, renderRoutes } from '../test/utils'
 
@@ -31,5 +32,24 @@ describe('DeckDetailsPage owner actions', () => {
     renderDetails(null)
     await screen.findByText('Pets')
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
+})
+
+describe('DeckDetailsPage Duplicate', () => {
+  it('copies the deck and opens the copy in the editor', async () => {
+    loginAs(ADMIN, {
+      '/decks/d1': deck(null),
+      '/decks/d1/duplicate': { status: 201, body: { ...deck(ADMIN.id), id: 'copy-1', title: 'Copy of Pets' } },
+    })
+    const { router } = renderRoutes(
+      [
+        { path: '/decks/:deckId', element: <DeckDetailsPage /> },
+        { path: '/decks/:deckId/edit', element: <p>editor</p> },
+      ],
+      '/decks/d1',
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Duplicate' }))
+    expect(await screen.findByText('editor')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/decks/copy-1/edit')
   })
 })

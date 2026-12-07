@@ -60,6 +60,8 @@ export type DeckInput = { title: string; topic: string; questions: string[] };
 export const createDeckRequest = (input: DeckInput) => apiFetch<Deck>("/decks", { method: "POST", body: input });
 export const updateDeckRequest = (id: string, input: DeckInput) =>
   apiFetch<void>(`/decks/${encodeURIComponent(id)}`, { method: "PUT", body: input });
+export const duplicateDeckRequest = (id: string) =>
+  apiFetch<Deck>(`/decks/${encodeURIComponent(id)}/duplicate`, { method: "POST" });
 export const deleteDeckRequest = (id: string) => apiFetch<void>(`/decks/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 // ---- game history ----

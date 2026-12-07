@@ -92,4 +92,16 @@ router.post("/:id/import", requireAuth, async (req, res) => {
   res.json(await appendQuestions(String(req.params.id), questions));
 });
 
+// POST /api/decks/:id/duplicate -> 201 a copy of any deck, owned by the caller
+router.post("/:id/duplicate", requireAuth, async (req, res) => {
+  const deck = await getDeck(String(req.params.id));
+  if (!deck) {
+    res.status(404).json({ message: "Deck not found" });
+    return;
+  }
+  const title = `Copy of ${deck.title}`.slice(0, LIMITS.title);
+  const copy = await createDeck(req.admin!.id, { title, topic: deck.topic, questions: deck.questions.map((q) => q.text) });
+  res.status(201).json(copy);
+});
+
 export default router;

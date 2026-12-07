@@ -137,3 +137,43 @@ describe("deck writes", () => {
     assert.equal((await api(server.url, "/api/decks/nope", { method: "PUT", body, token: alice.token })).status, 404);
   });
 });
+
+describe("POST /api/decks/:id/duplicate", () => {
+  let carol: { token: string; admin: { id: string } };
+  before(async () => {
+    carol = await signupAdmin(server.url, "carol");
+  });
+
+  it("copies a default deck into the caller's own editable deck", async () => {
+    const res = await api(server.url, "/api/decks/movies/duplicate", { method: "POST", token: carol.token });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.title, "Copy of Movies");
+    assert.equal(res.body.topic, "Movies");
+    assert.equal(res.body.isDefault, false);
+    assert.equal(res.body.ownerId, carol.admin.id);
+    assert.deepEqual(res.body.questions.map((q: { text: string }) => q.text), defaultDecks[0].questions);
+    // ...and Carol can now edit it
+    const edit = await api(server.url, `/api/decks/${res.body.id}`, {
+      method: "PUT",
+      body: { title: "Mine now", topic: "Movies", questions: ["One?"] },
+      token: carol.token,
+    });
+    assert.equal(edit.status, 204);
+  });
+
+  it("needs a login, and 404s for an unknown deck", async () => {
+    assert.equal((await api(server.url, "/api/decks/movies/duplicate", { method: "POST" })).status, 401);
+    assert.equal((await api(server.url, "/api/decks/nope/duplicate", { method: "POST", token: carol.token })).status, 404);
+  });
+
+  it("keeps the copy's title within the 60 character limit", async () => {
+    const long = await api(server.url, "/api/decks", {
+      method: "POST",
+      body: { title: "x".repeat(60), topic: "T", questions: ["Q?"] },
+      token: carol.token,
+    });
+    const copy = await api(server.url, `/api/decks/${long.body.id}/duplicate`, { method: "POST", token: carol.token });
+    assert.equal(copy.status, 201);
+    assert.ok(copy.body.title.length <= 60);
+  });
+});
