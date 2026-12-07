@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../context/auth'
+import { useTheme } from '../context/theme'
 
 const tabs = [
   { to: '/', label: 'Home' },
@@ -10,6 +11,7 @@ const tabs = [
 
 export default function Layout() {
   const { admin, logout } = useAuth()
+  const { theme, toggle } = useTheme()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const close = () => setMenuOpen(false)
@@ -39,6 +41,9 @@ export default function Layout() {
             <nav className="absolute right-0 z-10 mt-2 w-48 overflow-hidden rounded-xl border border-slate-700 bg-slate-800 shadow-lg">
               {admin && <p className="px-4 py-2 text-sm text-slate-400">Signed in as {admin.username}</p>}
               {admin && <Link to="/history" onClick={close} className={menuItem}>Game History</Link>}
+              <button onClick={toggle} className={menuItem}>
+                {theme === 'dark' ? '☀️ Light mode' : '🌙 Dark mode'}
+              </button>
               {admin ? (
                 <button onClick={handleLogout} className={menuItem}>Log out</button>
               ) : (

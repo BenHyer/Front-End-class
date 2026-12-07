@@ -5,19 +5,22 @@ import './index.css'
 import App from './App.tsx'
 import { AuthProvider } from './context/AuthProvider'
 import { GameProvider } from './context/GameProvider'
-import { Toaster } from 'sonner'
+import { ThemeProvider } from './context/ThemeProvider'
+import ThemedToaster from './components/ThemedToaster'
 
 const queryClient = new QueryClient()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <GameProvider>
-          <App />
-        </GameProvider>
-        <Toaster theme="dark" position="top-center" richColors />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <GameProvider>
+            <App />
+          </GameProvider>
+          <ThemedToaster />
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
 )
