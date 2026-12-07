@@ -104,6 +104,35 @@ describe("lobby: joining a room", () => {
     assert.equal(await error, "Enter a nickname");
   });
 
+  for (const [label, payload] of [
+    ["an empty object", {}],
+    ["null", null],
+    ["a non-string nickname", { roomCode: ROOM, nickname: 5 }],
+  ] as const) {
+    it(`rejects ${label} without crashing the server`, async () => {
+      const bad = await connect();
+      const error = nextEvent<string>(bad, "joinError");
+      bad.emit("joinRoom", payload);
+      assert.equal(typeof (await error), "string");
+
+      // The server is still alive and answers a valid join afterwards.
+      const ok = nextEvent<Player[]>(bad, "playerList");
+      bad.emit("joinRoom", { roomCode: ROOM, nickname: `Eve-${label.length}-${id}` });
+      assert.ok((await ok).length > 0);
+    });
+  }
+
+  it("a socket already in a room can't join again as a second player", async () => {
+    const twice = await connect();
+    const first = nextEvent<Player[]>(twice, "playerList");
+    twice.emit("joinRoom", { roomCode: ROOM, nickname: `Twice-${id}` });
+    await first;
+
+    const error = nextEvent<string>(twice, "joinError");
+    twice.emit("joinRoom", { roomCode: ROOM, nickname: `TwiceAgain-${id}` });
+    assert.equal(await error, "Already in a game");
+  });
+
   it("when a player disconnects, everyone else's list drops them", async () => {
     const list = nextEvent<Player[]>(alice, "playerList");
     bob.disconnect();

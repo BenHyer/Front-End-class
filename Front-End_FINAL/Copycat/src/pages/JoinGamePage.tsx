@@ -8,11 +8,13 @@ export default function JoinGamePage() {
   const [roomCode, setRoomCode] = useState("");
   const [nickname, setNickname] = useState("");
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
     function onJoinError(message: string) {
       setError(message);
+      setPending(false);
     }
     function onPlayerList(players: Player[]) {
       navigate(`/game/${roomCode}`, {state: {players}});
@@ -40,6 +42,7 @@ export default function JoinGamePage() {
       setError("Nickname is required");
       return;
     }
+    setPending(true);
     socket.connect();
 
     socket.emit("joinRoom", {roomCode: roomCode.trim(),nickname});
@@ -68,9 +71,10 @@ export default function JoinGamePage() {
 
       <button
         type="submit"
-        className="w-full rounded-xl bg-fuchsia-500 py-3 text-lg font-bold text-white"
+        disabled={!roomCode.trim() || !nickname.trim() || pending}
+        className="w-full rounded-xl bg-fuchsia-500 py-3 text-lg font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Join
+        {pending ? "Joining…" : "Join"}
       </button>
     </form>
   );

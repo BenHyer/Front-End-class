@@ -15,8 +15,18 @@ rooms.set("TEST", []);
 export default function setupSocket(io: Server) {
   io.on("connection", (socket) => {
 
-    socket.on("joinRoom", ({ roomCode, nickname }: { roomCode: string; nickname: string }) => {
-      // your logic (step 2)
+    // The payload comes from the network, so don't trust its shape.
+    socket.on("joinRoom", (payload: unknown) => {
+      const { roomCode, nickname } = (payload ?? {}) as { roomCode?: unknown; nickname?: unknown };
+      if (typeof roomCode !== "string" || typeof nickname !== "string") {
+        socket.emit("joinError", "Enter a room code and nickname");
+        return;
+      }
+      // One socket = one player. Stops a double click from joining twice.
+      if (socket.data.roomCode) {
+        socket.emit("joinError", "Already in a game");
+        return;
+      }
       const players = rooms.get(roomCode);
       if (!players) {
         socket.emit("joinError", "Room not found");
