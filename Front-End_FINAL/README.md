@@ -29,10 +29,12 @@ Make sure Docker Desktop is running, then:
 cd server
 cp .env.example .env      # then put a long random string in JWT_SECRET
 npm run db:up             # starts PostgreSQL in Docker (creates copycat + copycat_test)
-npm run db:reset          # creates the tables and the default decks
+npm run db:reset          # creates the tables, the default decks, and the demo admin
 ```
 
 `npm run db:reset` wipes the database, so only run it again if you want a fresh start.
+
+**Demo admin account:** `npm run db:reset` also creates an admin account with the username `instructor`. Its password is not in this repo (only its bcrypt hash is, in `server/src/data/demoAdmin.ts`). The password is in my Canvas submission. You can also make your own account with **Create an account**.
 
 ### 3. Start the server
 
@@ -59,7 +61,7 @@ Open <http://localhost:5173> in your browser.
 
 ### 5. Try it out
 
-1. Open the menu (☰), choose **Log in**, then **Create an account**.
+1. Open the menu (☰), choose **Log in**, and sign in as `instructor` (password in my Canvas submission), or click **Create an account**.
 2. On **Home**, pick a deck under **Host a game** and click **Create Game** (or click **Host Game** on any deck).
 3. Open two more browser tabs at <http://localhost:5173>, enter the room code and a name, and click **Join**. You can also scan the QR code in the lobby.
 4. Click **Start Game** (it needs 3 players), and play: write answers, vote, and see the leaderboard.
@@ -160,7 +162,7 @@ Front-End_FINAL/
 | `npm test` | Runs every server test. Needs the database running (`npm run db:up`) |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run db:up` | Starts PostgreSQL in Docker |
-| `npm run db:reset` | Wipes the database and re-creates the tables and default decks |
+| `npm run db:reset` | Wipes the database and re-creates the tables, default decks, and demo admin |
 
 **Frontend (`Copycat/`)**
 

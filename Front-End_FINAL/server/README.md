@@ -10,7 +10,7 @@ Docker Desktop must be running.
 npm install
 cp .env.example .env   # first time: set JWT_SECRET to a long random string
 npm run db:up          # PostgreSQL in Docker
-npm run db:reset       # first time (or to wipe): tables + default decks
+npm run db:reset       # first time (or to wipe): tables + default decks + demo admin
 npm run dev            # http://localhost:3001, restarts on save
 ```
 
