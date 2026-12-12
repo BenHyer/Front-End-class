@@ -8,7 +8,7 @@ import type { DeckInput } from "../decks/validate.js";
 import type { Deck, DeckSummary } from "../types.js";
 
 const SUMMARY_SQL = `
-  SELECT d.id, d.title, d.topic, d.is_default AS "isDefault", d.owner_id AS "ownerId",
+  SELECT d.id, d.title, d.topic, d.description, d.is_default AS "isDefault", d.owner_id AS "ownerId",
          count(q.id)::int AS "questionCount"
   FROM decks d LEFT JOIN questions q ON q.deck_id = d.id`;
 
@@ -21,7 +21,7 @@ export async function listDecks(topic?: string): Promise<DeckSummary[]> {
 
 export async function getDeck(id: string): Promise<Deck | null> {
   const { rows } = await pool.query(
-    `SELECT id, title, topic, is_default AS "isDefault", owner_id AS "ownerId" FROM decks WHERE id = $1`,
+    `SELECT id, title, topic, description, is_default AS "isDefault", owner_id AS "ownerId" FROM decks WHERE id = $1`,
     [id]
   );
   if (rows.length === 0) return null;
@@ -58,8 +58,8 @@ async function insertQuestions(client: PoolClient, deckId: string, texts: string
 export async function createDeck(ownerId: string, input: DeckInput): Promise<Deck> {
   const id = await inTransaction(async (client) => {
     const { rows } = await client.query(
-      `INSERT INTO decks (title, topic, owner_id) VALUES ($1, $2, $3) RETURNING id`,
-      [input.title, input.topic, ownerId]
+      `INSERT INTO decks (title, topic, description, owner_id) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [input.title, input.topic, input.description, ownerId]
     );
     await insertQuestions(client, rows[0].id, input.questions, 1);
     return rows[0].id as string;
@@ -67,10 +67,15 @@ export async function createDeck(ownerId: string, input: DeckInput): Promise<Dec
   return (await getDeck(id))!;
 }
 
-// Replaces the deck's title, topic and ALL of its questions.
+// Replaces the deck's title, topic, description and ALL of its questions.
 export async function updateDeck(id: string, input: DeckInput): Promise<void> {
   await inTransaction(async (client) => {
-    await client.query(`UPDATE decks SET title = $1, topic = $2 WHERE id = $3`, [input.title, input.topic, id]);
+    await client.query(`UPDATE decks SET title = $1, topic = $2, description = $3 WHERE id = $4`, [
+      input.title,
+      input.topic,
+      input.description,
+      id,
+    ]);
     await client.query(`DELETE FROM questions WHERE deck_id = $1`, [id]);
     await insertQuestions(client, id, input.questions, 1);
   });

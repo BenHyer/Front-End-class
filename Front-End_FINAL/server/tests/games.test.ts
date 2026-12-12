@@ -53,12 +53,12 @@ async function playGame(deck: Deck, rounds = deck.questions.length) {
 
 describe("saving a game", () => {
   it("saves the game, every round, every answer with its votes, and the final places", async () => {
-    const deck = (await getDeck("movies"))!;
+    const deck = (await getDeck("the-future"))!;
     const gameId = await playGame(deck);
     const saved = (await getGame(gameId))!;
     assert.equal(saved.status, "completed");
-    assert.equal(saved.deckTitle, "Movies");
-    assert.equal(saved.rounds.length, 3);
+    assert.equal(saved.deckTitle, "The Future");
+    assert.equal(saved.rounds.length, deck.questions.length);
     for (const round of saved.rounds) {
       assert.equal(round.answers.length, 3);
       const real = round.answers.find((a) => a.isTurnPlayerAnswer)!;
@@ -66,8 +66,8 @@ describe("saving a game", () => {
       assert.equal(real.authorNickname, round.turnPlayerNickname);
       assert.ok(!round.questionText.includes("{player}"));
     }
-    // 3 voters per round, 3 rounds: 9 points in total.
-    assert.equal(saved.players.reduce((sum, p) => sum + p.score, 0), 9);
+    // 3 voters per round, 1 point per vote.
+    assert.equal(saved.players.reduce((sum, p) => sum + p.score, 0), 3 * deck.questions.length);
     const top = Math.max(...saved.players.map((p) => p.score));
     const winners = saved.players.filter((p) => p.score === top);
     assert.ok(winners.every((p) => p.place === 1));
@@ -75,7 +75,7 @@ describe("saving a game", () => {
   });
 
   it("keeps the deck title and questions after the deck is deleted (Review Focus 5)", async () => {
-    const deck = await createDeck(host.id, { title: "Doomed", topic: "Temp", questions: ["Q about {player}?"] });
+    const deck = await createDeck(host.id, { title: "Doomed", topic: "Other", description: "", questions: ["Q about {player}?"] });
     const gameId = await playGame(deck);
     await deleteDeck(deck.id);
     const saved = (await getGame(gameId))!;
@@ -84,7 +84,7 @@ describe("saving a game", () => {
   });
 
   it("marks games left in progress (server crash) as incomplete", async () => {
-    const deck = (await getDeck("food"))!;
+    const deck = (await getDeck("survival-mode"))!;
     const recorder = createRecorder(host.id, deck);
     recorder.hooks.onStart([{ playerId: "a", nickname: "A" }]);
     await recorder.flush();

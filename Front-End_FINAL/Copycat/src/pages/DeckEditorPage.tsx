@@ -9,9 +9,10 @@ import { toast } from "sonner";
 import { ApiError, createDeckRequest, fetchDeckById, updateDeckRequest, type DeckInput } from "../api";
 import QuestionEditor from "../components/QuestionEditor";
 import { LIMITS, parseQuestionText } from "../lib/parseQuestionText";
+import { CATEGORIES } from "../lib/categories";
 
 type Row = { key: number; text: string };
-type Errors = Partial<Record<"title" | "topic" | "questions" | "import" | "form", string>>;
+type Errors = Partial<Record<"title" | "topic" | "description" | "questions" | "import" | "form", string>>;
 
 let nextKey = 0;
 const row = (text = ""): Row => ({ key: nextKey++, text });
@@ -19,7 +20,7 @@ const row = (text = ""): Row => ({ key: nextKey++, text });
 function validate(title: string, topic: string, questions: string[]): Errors {
   const errors: Errors = {};
   if (!title) errors.title = "Title is required";
-  if (!topic) errors.topic = "Topic is required";
+  if (!topic) errors.topic = "Choose a category";
   if (questions.length === 0) errors.questions = "Add at least one question";
   return errors;
 }
@@ -32,7 +33,8 @@ export default function DeckEditorPage() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState("");
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(""); // stored as "topic"; shown as "Category"
+  const [description, setDescription] = useState("");
   const [rows, setRows] = useState<Row[]>([row()]);
   const [errors, setErrors] = useState<Errors>({});
 
@@ -43,7 +45,11 @@ export default function DeckEditorPage() {
     if (!existing.data || loaded.current) return;
     loaded.current = true;
     setTitle(existing.data.title);
-    setTopic(existing.data.topic);
+    // An older deck may have a free-text topic that isn't a category anymore:
+    // leave the dropdown blank so the admin picks one.
+    const known = (CATEGORIES as readonly string[]).includes(existing.data.topic);
+    setTopic(known ? existing.data.topic : "");
+    setDescription(existing.data.description);
     setRows(existing.data.questions.map((q) => row(q.text)));
   }, [existing.data]);
 
@@ -64,9 +70,10 @@ export default function DeckEditorPage() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const questions = rows.map((r) => r.text.trim()).filter(Boolean);
-    const found = validate(title.trim(), topic.trim(), questions);
+    const found = validate(title.trim(), topic, questions);
     setErrors(found);
-    if (Object.keys(found).length === 0) save.mutate({ title: title.trim(), topic: topic.trim(), questions });
+    if (Object.keys(found).length === 0)
+      save.mutate({ title: title.trim(), topic, description: description.trim(), questions });
   }
 
   async function handleImport(e: ChangeEvent<HTMLInputElement>) {
@@ -107,9 +114,27 @@ export default function DeckEditorPage() {
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="topic" className="block text-sm text-slate-300">Topic</label>
-        <input id="topic" value={topic} maxLength={LIMITS.topic} onChange={(e) => setTopic(e.target.value)} placeholder="Movies, TV Shows, Food…" className={inputClass} />
+        <label htmlFor="topic" className="block text-sm text-slate-300">Category</label>
+        <select id="topic" value={topic} onChange={(e) => setTopic(e.target.value)} className={inputClass}>
+          <option value="">Choose a category…</option>
+          {CATEGORIES.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
         {errors.topic && <p className="text-sm text-red-400">{errors.topic}</p>}
+      </div>
+
+      <div className="space-y-1">
+        <label htmlFor="description" className="block text-sm text-slate-300">Description (optional)</label>
+        <input
+          id="description"
+          value={description}
+          maxLength={LIMITS.description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Hidden habits and alter egos."
+          className={inputClass}
+        />
+        {errors.description && <p className="text-sm text-red-400">{errors.description}</p>}
       </div>
 
       <section className="space-y-2">

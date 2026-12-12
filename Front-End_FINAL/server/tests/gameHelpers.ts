@@ -27,7 +27,8 @@ export function fakeClock() {
 export const testDeck: Deck = {
   id: "d1",
   title: "Test Deck",
-  topic: "Testing",
+  topic: "Other",
+  description: "",
   isDefault: true,
   ownerId: null,
   questions: [

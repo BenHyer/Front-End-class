@@ -18,9 +18,10 @@ CREATE TABLE admins (
 -- TEXT id: default decks keep readable ids ("movies"); custom decks get a UUID.
 CREATE TABLE decks (
   id         TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-  title      TEXT NOT NULL,
-  topic      TEXT NOT NULL,
-  is_default BOOLEAN NOT NULL DEFAULT false,
+  title       TEXT NOT NULL,
+  topic       TEXT NOT NULL, -- one of CATEGORIES (decks/validate.ts); the UI calls it "Category"
+  description TEXT NOT NULL DEFAULT '',
+  is_default  BOOLEAN NOT NULL DEFAULT false,
   owner_id   UUID REFERENCES admins(id) ON DELETE CASCADE, -- NULL for default decks
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

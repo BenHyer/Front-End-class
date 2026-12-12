@@ -100,7 +100,12 @@ router.post("/:id/duplicate", requireAuth, async (req, res) => {
     return;
   }
   const title = `Copy of ${deck.title}`.slice(0, LIMITS.title);
-  const copy = await createDeck(req.admin!.id, { title, topic: deck.topic, questions: deck.questions.map((q) => q.text) });
+  const copy = await createDeck(req.admin!.id, {
+    title,
+    topic: deck.topic,
+    description: deck.description,
+    questions: deck.questions.map((q) => q.text),
+  });
   res.status(201).json(copy);
 });
 

@@ -1,11 +1,30 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseQuestionText, validateDeckInput } from "../src/decks/validate.js";
+import { CATEGORIES, parseQuestionText, validateDeckInput } from "../src/decks/validate.js";
 
 describe("validateDeckInput", () => {
   it("accepts a valid deck and trims everything", () => {
-    const result = validateDeckInput({ title: " Pets ", topic: " Animals ", questions: [" What is {player}'s pet? ", "  "] });
-    assert.deepEqual(result, { ok: true, value: { title: "Pets", topic: "Animals", questions: ["What is {player}'s pet?"] } });
+    const result = validateDeckInput({
+      title: " Pets ",
+      topic: " Other ",
+      description: " All about pets. ",
+      questions: [" What is {player}'s pet? ", "  "],
+    });
+    assert.deepEqual(result, {
+      ok: true,
+      value: { title: "Pets", topic: "Other", description: "All about pets.", questions: ["What is {player}'s pet?"] },
+    });
+  });
+
+  it("treats a missing description as empty", () => {
+    const result = validateDeckInput({ title: "Pets", topic: "Busted", questions: ["Q?"] });
+    assert.ok(result.ok && result.value.description === "");
+  });
+
+  it("accepts every category and nothing else", () => {
+    for (const topic of CATEGORIES) assert.equal(validateDeckInput({ title: "a", topic, questions: ["Q?"] }).ok, true);
+    const result = validateDeckInput({ title: "a", topic: "Animals", questions: ["Q?"] });
+    assert.deepEqual(result, { ok: false, errors: { topic: "Choose a category" } });
   });
 
   it("requires a title, a topic and at least one question", () => {
@@ -14,15 +33,20 @@ describe("validateDeckInput", () => {
     if (!result.ok) assert.deepEqual(Object.keys(result.errors).sort(), ["questions", "title", "topic"]);
   });
 
-  it("enforces the length limits (title 60, topic 30, question 200)", () => {
-    const result = validateDeckInput({ title: "t".repeat(61), topic: "x".repeat(31), questions: ["q".repeat(201)] });
+  it("enforces the length limits (title 60, description 120, question 200)", () => {
+    const result = validateDeckInput({
+      title: "t".repeat(61),
+      topic: "Other",
+      description: "d".repeat(121),
+      questions: ["q".repeat(201)],
+    });
     assert.equal(result.ok, false);
-    if (!result.ok) assert.deepEqual(Object.keys(result.errors).sort(), ["questions", "title", "topic"]);
+    if (!result.ok) assert.deepEqual(Object.keys(result.errors).sort(), ["description", "questions", "title"]);
   });
 
   it("rejects a body that isn't an object", () => {
     assert.equal(validateDeckInput(null).ok, false);
-    assert.equal(validateDeckInput({ title: "a", topic: "b", questions: "nope" }).ok, false);
+    assert.equal(validateDeckInput({ title: "a", topic: "Other", questions: "nope" }).ok, false);
   });
 });
 

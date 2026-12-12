@@ -17,6 +17,19 @@ describe('DeckEditorPage', () => {
     expect(screen.getByText('Add at least one question')).toBeInTheDocument()
   })
 
+  it('requires a category from the list', async () => {
+    renderNewDeck()
+    await userEvent.type(await screen.findByLabelText('Title'), 'Pets')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question 1' }), 'Q?')
+    await userEvent.click(screen.getByRole('button', { name: 'Save deck' }))
+    expect(screen.getByText('Choose a category')).toBeInTheDocument()
+
+    const select = screen.getByLabelText('Category')
+    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Choose a category…', 'Busted', 'Behind Closed Doors', 'What If', 'Friends & Dating', 'Other',
+    ])
+  })
+
   it('imports a .txt file as one question per line', async () => {
     renderNewDeck()
     const file = new File(["1. What is {player}'s pet?\n\nBest pet name?\n"], 'pets.txt', { type: 'text/plain' })

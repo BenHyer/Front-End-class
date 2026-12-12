@@ -34,10 +34,10 @@ after(async () => {
   await pool.end();
 });
 
-// A host who created a game on the Movies deck, plus joined players.
+// A host who created a game on The Future deck, plus joined players.
 async function gameWith(names: string[]) {
   const host = await connect();
-  const created = await ask(host, "createGame", { token, deckId: "movies", nickname: "Host" });
+  const created = await ask(host, "createGame", { token, deckId: "the-future", nickname: "Host" });
   assert.equal(created.ok, true, created.error);
   const players: Record<string, { socket: Socket; playerId: string; rejoinToken: string }> = {
     Host: { socket: host, playerId: created.playerId, rejoinToken: created.rejoinToken },
@@ -54,8 +54,8 @@ async function gameWith(names: string[]) {
 describe("creating and joining", () => {
   it("rejects createGame without a valid login", async () => {
     const s = await connect();
-    assert.deepEqual(await ask(s, "createGame", { deckId: "movies" }), { ok: false, error: "Please log in" });
-    assert.deepEqual(await ask(s, "createGame", { token: "bad", deckId: "movies" }), { ok: false, error: "Please log in" });
+    assert.deepEqual(await ask(s, "createGame", { deckId: "the-future" }), { ok: false, error: "Please log in" });
+    assert.deepEqual(await ask(s, "createGame", { token: "bad", deckId: "the-future" }), { ok: false, error: "Please log in" });
   });
 
   it("rejects createGame for a deck that doesn't exist", async () => {
@@ -66,7 +66,7 @@ describe("creating and joining", () => {
   it("creates a 4-letter room with the host in the lobby", async () => {
     const host = await connect();
     const lobby = stateWhere<GameState>(host, (s) => s.phase === "lobby");
-    const created = await ask(host, "createGame", { token, deckId: "movies", nickname: "Hosty" });
+    const created = await ask(host, "createGame", { token, deckId: "the-future", nickname: "Hosty" });
     assert.match(created.roomCode, /^[A-Z]{4}$/);
     const state = await lobby;
     assert.equal(state.you.isHost, true);

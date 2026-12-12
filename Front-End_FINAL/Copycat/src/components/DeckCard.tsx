@@ -1,21 +1,18 @@
-import {Link} from "react-router";
+import { Link } from "react-router";
 
-import type {DeckSummary} from "../types";
+import type { DeckSummary } from "../types";
 
 type DeckCardProps = {
   deck: DeckSummary;
 };
 
-export default function DeckCard({deck}: DeckCardProps) {
+export default function DeckCard({ deck }: DeckCardProps) {
   return (
-    <Link
-      to={`/decks/${deck.id}`}
-      className="block p-4 border rounded shadow hover:shadow-lg transition-shadow duration-200"
-    >
+    <Link to={`/decks/${deck.id}`} className="block space-y-1 rounded-2xl bg-slate-800 p-4 hover:bg-slate-700">
+      <p className="text-sm text-fuchsia-400">{deck.topic}</p>
       <h2 className="text-xl font-bold">{deck.title}</h2>
-      <p className="text-gray-600">Topic: {deck.topic}</p>
-      <p className="text-gray-600">Number of Questions: {deck.questionCount}</p>
+      {deck.description && <p className="text-slate-300">{deck.description}</p>}
+      <p className="text-sm text-slate-400">{deck.questionCount} questions</p>
     </Link>
   );
 }
-

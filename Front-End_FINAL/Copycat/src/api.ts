@@ -56,7 +56,7 @@ export const signupRequest = (username: string, email: string, password: string)
   apiFetch<AuthResponse>("/auth/signup", { method: "POST", body: { username, email, password } });
 export const fetchMe = () => apiFetch<{ admin: Admin }>("/auth/me");
 
-export type DeckInput = { title: string; topic: string; questions: string[] };
+export type DeckInput = { title: string; topic: string; description: string; questions: string[] };
 export const createDeckRequest = (input: DeckInput) => apiFetch<Deck>("/decks", { method: "POST", body: input });
 export const updateDeckRequest = (id: string, input: DeckInput) =>
   apiFetch<void>(`/decks/${encodeURIComponent(id)}`, { method: "PUT", body: input });

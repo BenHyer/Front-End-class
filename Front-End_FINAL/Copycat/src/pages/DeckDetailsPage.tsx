@@ -64,6 +64,7 @@ export default function DeckDetailsPage() {
       <Link to="/decks" className="text-fuchsia-400">← Back to Decks</Link>
       <p className="text-sm text-fuchsia-400">{deck.topic}</p>
       <h1 className="text-3xl font-bold">{deck.title}</h1>
+      {deck.description && <p className="text-slate-300">{deck.description}</p>}
 
       {admin && (
         <button

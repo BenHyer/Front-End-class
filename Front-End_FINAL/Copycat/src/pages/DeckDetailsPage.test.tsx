@@ -5,7 +5,7 @@ import DeckDetailsPage from './DeckDetailsPage'
 import { ADMIN, loginAs, renderRoutes } from '../test/utils'
 
 const deck = (ownerId: string | null) => ({
-  id: 'd1', title: 'Pets', topic: 'Animals', isDefault: ownerId === null, ownerId,
+  id: 'd1', title: 'Pets', topic: 'Other', description: 'All about pets.', isDefault: ownerId === null, ownerId,
   questions: [{ id: 'q1', text: 'Q?', order: 1 }],
 })
 

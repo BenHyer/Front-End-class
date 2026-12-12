@@ -8,4 +8,4 @@ export function parseQuestionText(text: string): string[] {
     .filter(Boolean);
 }
 
-export const LIMITS = { title: 60, topic: 30, question: 200 } as const;
+export const LIMITS = { title: 60, description: 120, question: 200 } as const;

@@ -93,7 +93,7 @@ This is the final project for Advanced Front-End (the *Multiplayer Trivia Platfo
 
 ## How it works
 
-- **Decks** are lists of questions grouped by topic (Movies, TV Shows, and so on). Questions use a `{player}` placeholder, which is replaced with the nickname of the player the question is about.
+- **Decks** are lists of questions. Each deck has a **category** (Busted, Behind Closed Doors, What If, Friends & Dating, or Other) and an optional short description. The Decks page filters by category and has a search box that matches titles and descriptions. The app comes with 10 built-in decks of 11 questions each. Questions use a `{player}` placeholder, which is replaced with the nickname of the player the question is about.
 - **Admins** log in to create and edit their own decks, host games, and view their game history. **Players** don't need an account. They join with a room code and a nickname.
 - **The host** gets a room code (and a QR code) to share, waits in the lobby while players join, then starts the game. The host plays too, and can skip to the results, move to the next question, or end the game early.
 
@@ -104,7 +104,7 @@ Every required feature from the proposal is working, plus all the "should have" 
 | Feature | Status |
 | --- | --- |
 | Admin sign up, login, logout, and protected pages | ✅ Done |
-| Browse decks by topic; create, edit, delete, and duplicate decks | ✅ Done |
+| Browse decks by category and search them; create, edit, delete, and duplicate decks | ✅ Done |
 | Import questions from a plain-text file (one per line) | ✅ Done |
 | Host a game with a generated room code; join with a code and nickname | ✅ Done |
 | Writing phase with a 60-second timer, voting, automatic scoring, leaderboards | ✅ Done |

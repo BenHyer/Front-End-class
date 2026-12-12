@@ -4,9 +4,11 @@ import { fetchDecks } from "../api";
 import { Link } from "react-router";
 import DeckCard from "../components/DeckCard";
 import { useAuth } from "../context/auth";
+import { CATEGORIES } from "../lib/categories";
 
 export default function DecksPage() {
-  const [topic, setTopic] = useState("All");
+  const [category, setCategory] = useState("All");
+  const [search, setSearch] = useState("");
   const { admin } = useAuth();
 
   const { data: decks, isPending, isError, error } = useQuery({
@@ -17,11 +19,17 @@ export default function DecksPage() {
   if (isPending) return <p>Loading decks...</p>;
   if (isError) return <p className="text-red-400">{error.message}</p>;
 
-  // Build the topic buttons from the data, so new topics show up automatically
-  const topics = ["All", ...new Set(decks.map((d) => d.topic))];
+  // One button per category that has decks, always in the same order.
+  const categories = ["All", ...CATEGORIES.filter((c) => decks.some((d) => d.topic === c))];
 
-  const shownDecks =
-    topic === "All" ? decks : decks.filter((d) => d.topic === topic);
+  // Category and search work together. Search ignores capitals and looks
+  // at the title and the description.
+  const query = search.trim().toLowerCase();
+  const shownDecks = decks.filter(
+    (d) =>
+      (category === "All" || d.topic === category) &&
+      (!query || d.title.toLowerCase().includes(query) || d.description.toLowerCase().includes(query)),
+  );
 
   return (
     <div className="space-y-4">
@@ -34,25 +42,37 @@ export default function DecksPage() {
         )}
       </div>
 
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search decks…"
+        aria-label="Search decks"
+        className="w-full rounded-xl bg-slate-800 px-4 py-3"
+      />
+
       <div className="flex flex-wrap gap-2">
-        {topics.map((t) => (
+        {categories.map((c) => (
           <button
-            key={t}
-            onClick={() => setTopic(t)}
-            className={`rounded-full px-4 py-1 ${
-              t === topic ? "bg-fuchsia-500 text-white" : "bg-slate-800"
-            }`}
+            key={c}
+            onClick={() => setCategory(c)}
+            aria-pressed={c === category}
+            className={`rounded-full px-4 py-1 ${c === category ? "bg-fuchsia-500 text-white" : "bg-slate-800"}`}
           >
-            {t}
+            {c}
           </button>
         ))}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {shownDecks.map((deck) => (
-          <DeckCard key={deck.id} deck={deck} />
-        ))}
-      </div>
+      {shownDecks.length === 0 ? (
+        <p className="text-slate-400">No decks match.</p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {shownDecks.map((deck) => (
+            <DeckCard key={deck.id} deck={deck} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

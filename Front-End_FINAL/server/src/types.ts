@@ -9,7 +9,8 @@ export type Question = { id: string; text: string; order: number };
 export type DeckSummary = {
   id: string;
   title: string;
-  topic: string;
+  topic: string; // one of CATEGORIES (decks/validate.ts)
+  description: string; // "" when there is none
   isDefault: boolean;
   ownerId: string | null; // null for default decks
   questionCount: number;

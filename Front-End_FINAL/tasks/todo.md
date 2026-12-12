@@ -243,3 +243,19 @@ All 21 tasks done on branch `feature/full-game`, one commit (or more) per task.
 - Server: 97 tests (`npm test` in `server/`). Frontend: 38 tests (`npm test` in `Copycat/`). Lint, typecheck and build are clean.
 - Checked in the browser with Playwright: Acceptance Tests 1, 2, 3, 4, 5, 6; a full 4-player, 3-round game; refreshing in every phase; Play Again; light mode.
 - Decisions made along the way ("rulings") and anything deferred are recorded in the final summary.
+
+---
+
+# Deck categories, descriptions, search, and the 10 new decks (2026-12-11)
+
+Plan: `~/.claude/plans/graceful-toasting-pearl.md`. Branch: `feature/deck-categories`.
+Categories: Busted, Behind Closed Doors, What If, Friends & Dating, Other. `topic` stays the stored field name; the UI calls it "Category".
+
+- [x] Server: schema `description` column, `CATEGORIES` + description validation, repo reads/writes description, duplicate copies it
+- [x] Server: replace default decks with the 10 from `BensNotes/new-decks.md`; reset.ts seeds description
+- [x] Frontend: types + api, `lib/categories.ts`, Deck Editor category select + description, DecksPage search + category buttons, DeckCard + DeckDetailsPage show description
+- [x] Tests: update server deck/game/socket tests; add category + description tests; DecksPage.test; editor category test
+- [x] Verify: server typecheck + tests, frontend tests + lint + build, db:reset, browser check
+- [x] Docs: README, study guide
+
+Result: server 114/114 tests, frontend 50/50, typecheck, lint and build clean. Browser check (Playwright) passed: category buttons, description search, "No decks match.", category required in the editor, Other appears once used, duplicate keeps category + description, a full round on The Future deck. The 5 "Saving game results failed" log lines in the server test output also appear on `main` (socket tests end while a save is queued); they are not from this change.

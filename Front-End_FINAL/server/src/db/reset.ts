@@ -20,8 +20,8 @@ export async function resetDatabase(): Promise<void> {
     );
     for (const deck of defaultDecks) {
       await client.query(
-        "INSERT INTO decks (id, title, topic, is_default) VALUES ($1, $2, $3, true)",
-        [deck.id, deck.title, deck.topic]
+        "INSERT INTO decks (id, title, topic, description, is_default) VALUES ($1, $2, $3, $4, true)",
+        [deck.id, deck.title, deck.topic, deck.description]
       );
       for (const [i, text] of deck.questions.entries()) {
         await client.query(
