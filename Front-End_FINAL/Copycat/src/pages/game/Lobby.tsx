@@ -21,8 +21,10 @@ export default function Lobby({ state }: { state: GameState }) {
   return (
     <div className="space-y-6 text-center">
       <div>
-        <p className="text-slate-400">Room code</p>
-        <p className="text-7xl font-black tracking-widest text-fuchsia-400">{state.roomCode}</p>
+        <h1>
+          <span className="block text-base font-normal text-slate-400">Room code</span>
+          <span className="block text-7xl font-black tracking-widest text-fuchsia-400">{state.roomCode}</span>
+        </h1>
         <p className="mt-2 text-slate-400">Deck: {state.deckTitle}</p>
       </div>
 
@@ -30,6 +32,8 @@ export default function Lobby({ state }: { state: GameState }) {
 
       <div className="space-y-2 text-left">
         <h2 className="text-xl font-bold">Players ({state.players.length})</h2>
+        {/* Read out when someone joins or leaves. */}
+        <p role="status" className="sr-only">{state.players.length} {state.players.length === 1 ? "player" : "players"} in the room</p>
         <PlayerList players={state.players} youId={state.you.playerId} />
       </div>
 
@@ -42,7 +46,7 @@ export default function Lobby({ state }: { state: GameState }) {
           >
             Start Game
           </button>
-          {error && <p className="text-red-400">{error}</p>}
+          {error && <p role="alert" className="text-red-400">{error}</p>}
           <p className="text-sm text-slate-400">You need at least 3 players.</p>
         </div>
       ) : (

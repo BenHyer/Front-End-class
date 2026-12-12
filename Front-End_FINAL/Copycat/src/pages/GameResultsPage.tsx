@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchGame } from "../api";
 import AnswerCard from "../components/AnswerCard";
 import Leaderboard from "../components/Leaderboard";
+import { usePageTitle } from "../lib/usePageTitle";
 
 export default function GameResultsPage() {
   const { gameId } = useParams();
@@ -10,9 +11,10 @@ export default function GameResultsPage() {
     queryKey: ["games", gameId],
     queryFn: () => fetchGame(gameId!),
   });
+  usePageTitle(game ? `${game.deckTitle} results` : "Game results");
 
-  if (isPending) return <p>Loading game…</p>;
-  if (isError) return <p className="text-red-400">{error.message}</p>;
+  if (isPending) return <p role="status">Loading game…</p>;
+  if (isError) return <p role="alert" className="text-red-400">{error.message}</p>;
 
   // The saved players have no ids; the nickname is unique within a game.
   const standings = game.players.map((p) => ({
@@ -25,7 +27,7 @@ export default function GameResultsPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/history" className="text-fuchsia-400">← Back to Game History</Link>
+      <Link to="/history" className="text-fuchsia-400 underline">← Back to Game History</Link>
       <div>
         <h1 className="text-3xl font-bold">{game.deckTitle}</h1>
         <p className="text-slate-400">

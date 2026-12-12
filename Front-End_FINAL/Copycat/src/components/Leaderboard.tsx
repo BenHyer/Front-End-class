@@ -19,9 +19,17 @@ export default function Leaderboard({ standings, showRoundPoints, highlightId }:
               s.place === 1 ? "bg-amber-400/20" : "bg-slate-800"
             } ${isYou ? "ring-2 ring-fuchsia-400" : ""}`}
           >
+            {/* sr-only labels: a screen reader says "Place 1, Ann, this round +2, total 5" */}
+            <span className="sr-only">Place </span>
             <span data-testid="place" className="w-6 text-center text-xl font-black">{s.place}</span>
             <span className="flex-1 font-semibold">{s.nickname}{isYou && <span className="text-sm font-normal text-slate-400"> (you)</span>}</span>
-            {showRoundPoints && <span className="text-sm text-emerald-400">+{s.roundPoints}</span>}
+            {showRoundPoints && (
+              <>
+                <span className="sr-only">, this round </span>
+                <span className="text-sm text-emerald-400">+{s.roundPoints}</span>
+              </>
+            )}
+            <span className="sr-only">, total </span>
             <span className="w-10 text-right text-xl font-bold">{s.score}</span>
           </li>
         );

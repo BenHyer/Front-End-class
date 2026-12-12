@@ -259,3 +259,20 @@ Categories: Busted, Behind Closed Doors, What If, Friends & Dating, Other. `topi
 - [x] Docs: README, study guide
 
 Result: server 114/114 tests, frontend 50/50, typecheck, lint and build clean. Browser check (Playwright) passed: category buttons, description search, "No decks match.", category required in the editor, Other appears once used, duplicate keeps category + description, a full round on The Future deck. The 5 "Saving game results failed" log lines in the server test output also appear on `main` (socket tests end while a save is queued); they are not from this change.
+
+# Accessibility basics, WCAG 2.2 AA (2026-12-11)
+
+Plan: `~/.claude/plans/graceful-toasting-pearl.md`. Branch: `feature/accessibility`.
+
+- [x] Restart the stale Vite dev server
+- [x] Colors: light-mode remaps (red, emerald, sky, amber), "Real answer" badge, question numbers, red button, reduced motion, scroll padding
+- [x] Page titles (`usePageTitle`) and focus on route / phase change (`useFocusHeading`)
+- [x] Live game: `<main>`, phase announcements, lobby `h1`, player count, 10-second timer warning, status lines, leaderboard labels, "Your pick", player initials hidden
+- [x] Confirm dialog keyboard support; menu Escape / close on page change; named navs; skip link; bigger nav targets
+- [x] Forms: errors tied to fields, focus first error, `role="alert"`, autocomplete, join hint, focus after adding/removing questions
+- [x] Tests: ConfirmDialog, GameTimer, Leaderboard, LoginForm, GamePage, useFocusHeading
+- [x] Verify: 60/60 tests, lint, build; axe clean on all pages and game phases in both themes; keyboard pass
+- [x] Docs: README Accessibility section
+
+Result: axe-core finds no violations (WCAG 2.2 A/AA + best practice) on every page, the open dialog and menu, and every game phase, in dark and light mode. The only exception was the Vite DevTools badge, which is dev-only. Not done: a setting to turn the timer off (covered by the real-time exception), required-field markers, an answer character counter.
+

@@ -10,8 +10,9 @@ export default function PlayerList({ players, youId }: PlayerListProps) {
   return (
     <ul className="space-y-2">
       {players.map((player) => (
-        <li key={player.playerId} className={`flex items-center gap-3 ${player.isConnected ? "" : "opacity-40"}`}>
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-fuchsia-500 font-bold text-white">
+        <li key={player.playerId} className={`flex items-center gap-3 ${player.isConnected ? "" : "opacity-60"}`}>
+          {/* The initial is decoration: the name is read right after it. */}
+          <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-fuchsia-500 font-bold text-white">
             {player.nickname.charAt(0).toUpperCase()}
           </span>
           <span className="font-medium">{player.nickname}</span>

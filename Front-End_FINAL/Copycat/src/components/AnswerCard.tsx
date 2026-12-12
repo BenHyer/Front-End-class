@@ -22,12 +22,14 @@ export default function AnswerCard({ text, disabled, selected, onSelect, author,
     <>
       {/* React escapes text, so an answer containing HTML is shown as-is. */}
       <span className="block break-words">{text}</span>
+      {/* Shown in words too, so the pick isn't marked by color alone. */}
+      {selected && <span className="mt-1 block text-sm font-semibold text-fuchsia-300">Your pick</span>}
       {disabled && onSelect && <span className="mt-1 block text-sm text-slate-400">Your answer</span>}
       {(author !== undefined || votes !== undefined) && (
         <span className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
           {author !== undefined && <span className="font-semibold">{author}</span>}
           {votes !== undefined && <span>{votes} {votes === 1 ? "vote" : "votes"}</span>}
-          {isTurnPlayerAnswer && <span className="rounded-full bg-amber-400 px-2 font-bold text-slate-900">Real answer</span>}
+          {isTurnPlayerAnswer && <span className="rounded-full bg-amber-400 px-2 font-bold text-amber-950">Real answer</span>}
         </span>
       )}
     </>

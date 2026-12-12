@@ -5,6 +5,7 @@ import JoinForm from "../components/JoinForm";
 import { useAuth } from "../context/auth";
 import { useGame } from "../context/game";
 import { fetchDecks } from "../api";
+import { usePageTitle } from "../lib/usePageTitle";
 
 const steps = [
   { title: "Write", text: "A question about one player appears. They write their real answer; everyone else writes what they think they'd say, or something funny." },
@@ -14,6 +15,7 @@ const steps = [
 
 export default function HomePage() {
   const { admin } = useAuth();
+  usePageTitle("");
   return (
     <div className="space-y-8">
       <section className="space-y-2 text-center">
@@ -79,7 +81,7 @@ function CreateGame() {
           ))}
         </select>
       </label>
-      {error && <p className="text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-red-400">{error}</p>}
       <button
         onClick={host}
         disabled={!deckId || pending}

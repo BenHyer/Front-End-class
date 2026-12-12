@@ -44,6 +44,27 @@ html:not(.dark) {
   --color-fuchsia-500: oklch(0.58 0.18 40);
   --color-fuchsia-400: oklch(0.52 0.16 42);
   --color-fuchsia-300: oklch(0.47 0.14 42);
-  --color-amber-300: oklch(0.555 0.163 48.998);
+  /* Status colors are made for dark backgrounds; use darker shades on
+     white so text keeps at least 4.5:1 contrast (WCAG AA). */
+  --color-amber-300: oklch(0.5 0.15 50);
+  --color-red-400: oklch(0.505 0.213 27.518); /* red-700 */
+  --color-emerald-400: oklch(0.432 0.095 166.913); /* emerald-800 */
+  --color-sky-300: oklch(0.443 0.11 240.79); /* sky-800 */
   color-scheme: light;
+}
+
+/* Keyboard users: keep a focused element from hiding behind the fixed
+   bottom nav when the browser scrolls it into view. */
+html {
+  scroll-padding-bottom: 6rem;
+}
+
+/* Respect the "reduce motion" system setting. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

@@ -23,7 +23,8 @@ describe('WritingPhase', () => {
       players: gameState().players.map((p) => (p.playerId === 'p1' ? { ...p, hasSubmitted: true } : p)),
     })
     page(withGame(fakeGame({ state }), <WritingPhase state={state} />))
-    expect(screen.getByRole('button', { name: 'Submitted ✓' })).toBeDisabled()
+    // The ✓ is decoration (aria-hidden), so the button's name is just "Submitted".
+    expect(screen.getByRole('button', { name: 'Submitted' })).toBeDisabled()
     expect(screen.getByText('Waiting for Host…')).toBeInTheDocument()
   })
 

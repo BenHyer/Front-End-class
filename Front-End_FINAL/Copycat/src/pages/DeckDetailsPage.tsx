@@ -6,6 +6,7 @@ import { deleteDeckRequest, duplicateDeckRequest, fetchDeckById } from "../api";
 import { useAuth } from "../context/auth";
 import { useGame } from "../context/game";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { usePageTitle } from "../lib/usePageTitle";
 
 export default function DeckDetailsPage() {
   const { deckId } = useParams();
@@ -30,6 +31,7 @@ export default function DeckDetailsPage() {
     queryKey: ["decks", deckId],
     queryFn: () => fetchDeckById(deckId!),
   });
+  usePageTitle(deck?.title ?? "Deck");
 
   const remove = useMutation({
     mutationFn: () => deleteDeckRequest(deckId!),
@@ -54,14 +56,14 @@ export default function DeckDetailsPage() {
     onError: (err) => toast.error(err.message),
   });
 
-  if (isPending) return <p>Loading deck...</p>;
-  if (isError) return <p className="text-red-400">{error.message}</p>;
+  if (isPending) return <p role="status">Loading deck...</p>;
+  if (isError) return <p role="alert" className="text-red-400">{error.message}</p>;
 
   const isOwner = Boolean(admin) && !deck.isDefault && deck.ownerId === admin?.id;
 
   return (
     <div className="space-y-4">
-      <Link to="/decks" className="text-fuchsia-400">← Back to Decks</Link>
+      <Link to="/decks" className="text-fuchsia-400 underline">← Back to Decks</Link>
       <p className="text-sm text-fuchsia-400">{deck.topic}</p>
       <h1 className="text-3xl font-bold">{deck.title}</h1>
       {deck.description && <p className="text-slate-300">{deck.description}</p>}

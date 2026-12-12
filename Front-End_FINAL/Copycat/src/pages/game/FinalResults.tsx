@@ -33,7 +33,7 @@ export default function FinalResults({ state }: { state: GameState }) {
     <div className="space-y-6 text-center">
       <p className="text-sm uppercase tracking-wide text-slate-400">Game over</p>
       {started && winners.length > 0 ? (
-        <h1 className="text-4xl font-black text-amber-300">🏆 {winners.join(" & ")} {winners.length > 1 ? "win" : "wins"}!</h1>
+        <h1 className="text-4xl font-black text-amber-300"><span aria-hidden="true">🏆</span> {winners.join(" & ")} {winners.length > 1 ? "win" : "wins"}!</h1>
       ) : (
         <h1 className="text-3xl font-black">The host ended the game.</h1>
       )}

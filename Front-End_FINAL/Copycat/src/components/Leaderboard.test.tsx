@@ -22,6 +22,11 @@ describe('Leaderboard', () => {
     expect(screen.queryByText('+2')).not.toBeInTheDocument()
   })
 
+  it('labels the numbers for screen readers', () => {
+    render(<Leaderboard standings={standings} showRoundPoints />)
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Place 1Ann, this round +2, total 5')
+  })
+
   it('highlights your own row', () => {
     render(<Leaderboard standings={standings} showRoundPoints={false} highlightId="c" />)
     expect(screen.getByText('Cal').closest('li')).toHaveAttribute('aria-current', 'true')

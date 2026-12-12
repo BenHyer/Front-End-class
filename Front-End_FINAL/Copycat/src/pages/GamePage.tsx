@@ -15,10 +15,36 @@ import WritingPhase from "./game/WritingPhase";
 import ChoosingPhase from "./game/ChoosingPhase";
 import RoundResults from "./game/RoundResults";
 import FinalResults from "./game/FinalResults";
+import { usePageTitle } from "../lib/usePageTitle";
+import { useFocusHeading } from "../lib/useFocusHeading";
+import type { GameState } from "../types";
+
+// What a screen reader announces when the game moves to a new phase.
+function phaseInfo(state: GameState | null): { title: string; announce: string } {
+  if (!state) return { title: "Connecting", announce: "Connecting to the game." };
+  const n = state.round?.number;
+  const total = state.round?.total;
+  switch (state.phase) {
+    case "lobby":
+      return { title: `Lobby · Room ${state.roomCode}`, announce: `Room ${state.roomCode}. Waiting for players.` };
+    case "writing":
+      return { title: `Write · Room ${state.roomCode}`, announce: `Question ${n} of ${total}. Write your answer.` };
+    case "choosing":
+      return { title: `Vote · Room ${state.roomCode}`, announce: `Voting started for question ${n}. Pick your favorite answer.` };
+    case "roundResults":
+      return { title: `Results · Room ${state.roomCode}`, announce: `Results for question ${n}.` };
+    case "finished":
+      return { title: `Game over · Room ${state.roomCode}`, announce: "Game over." };
+  }
+}
 
 export default function GamePage() {
   const { state, session, leave } = useGame();
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const info = phaseInfo(state);
+  usePageTitle(info.title);
+  // A new phase or round replaces the whole screen: focus its heading.
+  useFocusHeading(state ? `${state.phase}-${state.round?.number ?? 0}` : "connecting", false);
 
   if (!session) return <Navigate to="/game" replace />;
 
@@ -43,7 +69,9 @@ export default function GamePage() {
 
   return (
     <div className="min-h-svh bg-slate-900 p-4 pb-10 text-slate-100">
-      <div className="mx-auto max-w-md space-y-6">
+      <main className="mx-auto max-w-md space-y-6">
+        {/* Always in the page, so changes to its text are read out. */}
+        <p role="status" className="sr-only">{info.announce}</p>
         {view()}
 
         {inRound && state.you.isHost && (
@@ -70,7 +98,7 @@ export default function GamePage() {
           }}
           onCancel={() => setConfirmLeave(false)}
         />
-      </div>
+      </main>
     </div>
   );
 }

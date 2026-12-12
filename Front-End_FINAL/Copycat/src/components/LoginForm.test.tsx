@@ -12,6 +12,16 @@ describe('LoginForm', () => {
     expect(screen.getByText('Enter your password')).toBeInTheDocument()
   })
 
+  it('ties each error to its field and focuses the first one', async () => {
+    page(<LoginForm />)
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    const login = screen.getByLabelText('Username or email')
+    expect(login).toHaveFocus()
+    expect(login).toHaveAttribute('aria-invalid', 'true')
+    expect(login).toHaveAccessibleDescription('Enter your username or email')
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Enter your password')
+  })
+
   it('requires 8+ character passwords and a valid email in signup mode', async () => {
     page(<LoginForm />)
     await userEvent.click(screen.getByRole('button', { name: 'Create an account' }))

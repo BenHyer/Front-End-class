@@ -46,13 +46,16 @@ export default function JoinForm({ initialCode = "" }: { initialCode?: string })
         <input
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
-          placeholder="Use your real name, the questions are about you!"
           maxLength={20}
+          aria-describedby="name-hint"
           className={`${inputClass} text-lg`}
         />
       </label>
+      {/* A hint, not a placeholder: it stays visible while you type. Outside
+          the label so it isn't part of the field's name. */}
+      <p id="name-hint" className="-mt-2 text-sm text-slate-400">Use your real name. The questions are about you!</p>
 
-      {error && <p className="text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-red-400">{error}</p>}
 
       <button
         type="submit"

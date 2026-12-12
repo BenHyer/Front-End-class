@@ -43,7 +43,12 @@ export default function LoginForm() {
     e.preventDefault();
     const found = validate();
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const firstBad = Object.keys(found)[0];
+    if (firstBad) {
+      // Put the cursor in the first field that needs fixing.
+      document.getElementById(firstBad)?.focus();
+      return;
+    }
 
     setPending(true);
     try {
@@ -62,11 +67,30 @@ export default function LoginForm() {
     setErrors({});
   }
 
+  // Lets password managers and browsers fill the right thing (WCAG 1.3.5).
+  const autoComplete = {
+    login: "username",
+    username: "username",
+    email: "email",
+    password: mode === "login" ? "current-password" : "new-password",
+  };
+
+  // An error is tied to its input (aria-describedby) so a screen reader
+  // reads it with the field, and aria-invalid marks the field as wrong.
   const field = (name: keyof typeof fields, label: string, type = "text") => (
     <div className="space-y-1">
       <label htmlFor={name} className="block text-sm text-slate-300">{label}</label>
-      <input id={name} type={type} value={fields[name]} onChange={set(name)} className={inputClass} />
-      {errors[name] && <p className="text-sm text-red-400">{errors[name]}</p>}
+      <input
+        id={name}
+        type={type}
+        value={fields[name]}
+        onChange={set(name)}
+        autoComplete={autoComplete[name]}
+        aria-invalid={errors[name] ? true : undefined}
+        aria-describedby={errors[name] ? `${name}-error` : undefined}
+        className={inputClass}
+      />
+      {errors[name] && <p id={`${name}-error`} className="text-sm text-red-400">{errors[name]}</p>}
     </div>
   );
 
@@ -83,7 +107,7 @@ export default function LoginForm() {
       )}
       {field("password", "Password", "password")}
 
-      {errors.form && <p className="text-red-400">{errors.form}</p>}
+      {errors.form && <p role="alert" className="text-red-400">{errors.form}</p>}
 
       <button
         type="submit"

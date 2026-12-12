@@ -5,8 +5,10 @@ import { Link } from "react-router";
 import DeckCard from "../components/DeckCard";
 import { useAuth } from "../context/auth";
 import { CATEGORIES } from "../lib/categories";
+import { usePageTitle } from "../lib/usePageTitle";
 
 export default function DecksPage() {
+  usePageTitle("Decks");
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
   const { admin } = useAuth();
@@ -16,8 +18,8 @@ export default function DecksPage() {
     queryFn: fetchDecks,
   });
 
-  if (isPending) return <p>Loading decks...</p>;
-  if (isError) return <p className="text-red-400">{error.message}</p>;
+  if (isPending) return <p role="status">Loading decks...</p>;
+  if (isError) return <p role="alert" className="text-red-400">{error.message}</p>;
 
   // One button per category that has decks, always in the same order.
   const categories = ["All", ...CATEGORIES.filter((c) => decks.some((d) => d.topic === c))];

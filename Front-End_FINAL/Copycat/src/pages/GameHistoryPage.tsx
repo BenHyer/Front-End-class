@@ -1,15 +1,17 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchGames } from "../api";
+import { usePageTitle } from "../lib/usePageTitle";
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export default function GameHistoryPage() {
   const { data: games, isPending, isError, error } = useQuery({ queryKey: ["games"], queryFn: fetchGames });
+  usePageTitle("Game history");
 
-  if (isPending) return <p>Loading game history…</p>;
-  if (isError) return <p className="text-red-400">{error.message}</p>;
+  if (isPending) return <p role="status">Loading game history…</p>;
+  if (isError) return <p role="alert" className="text-red-400">{error.message}</p>;
 
   return (
     <div className="space-y-4">

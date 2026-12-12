@@ -10,6 +10,7 @@ import { ApiError, createDeckRequest, fetchDeckById, updateDeckRequest, type Dec
 import QuestionEditor from "../components/QuestionEditor";
 import { LIMITS, parseQuestionText } from "../lib/parseQuestionText";
 import { CATEGORIES } from "../lib/categories";
+import { usePageTitle } from "../lib/usePageTitle";
 
 type Row = { key: number; text: string };
 type Errors = Partial<Record<"title" | "topic" | "description" | "questions" | "import" | "form", string>>;
@@ -28,9 +29,12 @@ function validate(title: string, topic: string, questions: string[]): Errors {
 export default function DeckEditorPage() {
   const { deckId } = useParams();
   const isEdit = Boolean(deckId);
+  usePageTitle(isEdit ? "Edit deck" : "New deck");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const [newRowKey, setNewRowKey] = useState<number | null>(null); // focus this row when it appears
 
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState(""); // stored as "topic"; shown as "Category"
@@ -72,8 +76,13 @@ export default function DeckEditorPage() {
     const questions = rows.map((r) => r.text.trim()).filter(Boolean);
     const found = validate(title.trim(), topic, questions);
     setErrors(found);
-    if (Object.keys(found).length === 0)
+    if (Object.keys(found).length === 0) {
       save.mutate({ title: title.trim(), topic, description: description.trim(), questions });
+      return;
+    }
+    // Put the cursor in the first field that needs fixing.
+    const firstBad = found.title ? "title" : found.topic ? "topic" : "question-0";
+    document.getElementById(firstBad)?.focus();
   }
 
   async function handleImport(e: ChangeEvent<HTMLInputElement>) {
@@ -96,10 +105,23 @@ export default function DeckEditorPage() {
   }
 
   const updateRow = (key: number, text: string) => setRows((old) => old.map((r) => (r.key === key ? { ...r, text } : r)));
-  const removeRow = (key: number) => setRows((old) => old.filter((r) => r.key !== key));
+  const removeRow = (key: number) => {
+    setRows((old) => old.filter((r) => r.key !== key));
+    // The focused ✕ button is gone: keep keyboard focus nearby.
+    addButton.current?.focus();
+  };
+  const addRow = () => {
+    const r = row();
+    setRows((old) => [...old, r]);
+    setNewRowKey(r.key);
+  };
 
-  if (isEdit && existing.isPending) return <p>Loading deck…</p>;
-  if (isEdit && existing.isError) return <p className="text-red-400">{existing.error.message}</p>;
+  // Ties an error message to its field (read with the field by screen readers).
+  const errorProps = (name: keyof Errors) =>
+    errors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {};
+
+  if (isEdit && existing.isPending) return <p role="status">Loading deck…</p>;
+  if (isEdit && existing.isError) return <p role="alert" className="text-red-400">{existing.error.message}</p>;
 
   const inputClass = "w-full rounded-xl bg-slate-800 px-4 py-3";
 
@@ -109,19 +131,19 @@ export default function DeckEditorPage() {
 
       <div className="space-y-1">
         <label htmlFor="title" className="block text-sm text-slate-300">Title</label>
-        <input id="title" value={title} maxLength={LIMITS.title} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
-        {errors.title && <p className="text-sm text-red-400">{errors.title}</p>}
+        <input id="title" value={title} maxLength={LIMITS.title} onChange={(e) => setTitle(e.target.value)} {...errorProps("title")} className={inputClass} />
+        {errors.title && <p id="title-error" className="text-sm text-red-400">{errors.title}</p>}
       </div>
 
       <div className="space-y-1">
         <label htmlFor="topic" className="block text-sm text-slate-300">Category</label>
-        <select id="topic" value={topic} onChange={(e) => setTopic(e.target.value)} className={inputClass}>
+        <select id="topic" value={topic} onChange={(e) => setTopic(e.target.value)} {...errorProps("topic")} className={inputClass}>
           <option value="">Choose a category…</option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
-        {errors.topic && <p className="text-sm text-red-400">{errors.topic}</p>}
+        {errors.topic && <p id="topic-error" className="text-sm text-red-400">{errors.topic}</p>}
       </div>
 
       <div className="space-y-1">
@@ -132,9 +154,10 @@ export default function DeckEditorPage() {
           maxLength={LIMITS.description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Hidden habits and alter egos."
+          {...errorProps("description")}
           className={inputClass}
         />
-        {errors.description && <p className="text-sm text-red-400">{errors.description}</p>}
+        {errors.description && <p id="description-error" className="text-sm text-red-400">{errors.description}</p>}
       </div>
 
       <section className="space-y-2">
@@ -143,12 +166,20 @@ export default function DeckEditorPage() {
           Use <code className="text-fuchsia-300">{"{player}"}</code> for the player the question is about, e.g. “What is {"{player}"}'s favorite movie?”
         </p>
         {rows.map((r, i) => (
-          <QuestionEditor key={r.key} index={i} value={r.text} onChange={(t) => updateRow(r.key, t)} onRemove={() => removeRow(r.key)} />
+          <QuestionEditor
+            key={r.key}
+            index={i}
+            value={r.text}
+            focusOnMount={r.key === newRowKey}
+            errorId={i === 0 && errors.questions ? "questions-error" : undefined}
+            onChange={(t) => updateRow(r.key, t)}
+            onRemove={() => removeRow(r.key)}
+          />
         ))}
-        {errors.questions && <p className="text-sm text-red-400">{errors.questions}</p>}
+        {errors.questions && <p id="questions-error" className="text-sm text-red-400">{errors.questions}</p>}
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setRows((old) => [...old, row()])} className="rounded-xl bg-slate-800 px-4 py-2">
+          <button ref={addButton} type="button" onClick={addRow} className="rounded-xl bg-slate-800 px-4 py-2">
             + Add question
           </button>
           <button type="button" onClick={() => fileInput.current?.click()} className="rounded-xl bg-slate-800 px-4 py-2">
@@ -163,10 +194,10 @@ export default function DeckEditorPage() {
             className="hidden"
           />
         </div>
-        {errors.import && <p className="text-sm text-red-400">{errors.import}</p>}
+        {errors.import && <p role="alert" className="text-sm text-red-400">{errors.import}</p>}
       </section>
 
-      {errors.form && <p className="text-red-400">{errors.form}</p>}
+      {errors.form && <p role="alert" className="text-red-400">{errors.form}</p>}
 
       <div className="flex gap-2">
         <button

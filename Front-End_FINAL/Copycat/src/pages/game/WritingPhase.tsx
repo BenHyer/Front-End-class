@@ -48,7 +48,7 @@ export default function WritingPhase({ state }: { state: GameState }) {
       {isMyTurn && <p className="text-fuchsia-300">This one's about you! Write your real answer. Take your time.</p>}
 
       {!isMyTurn && timeUp && !submitted ? (
-        <p className="rounded-2xl bg-slate-800 p-4 text-slate-300">Time's up! You'll sit this one out, but you can still vote.</p>
+        <p role="status" className="rounded-2xl bg-slate-800 p-4 text-slate-300">Time's up! You'll sit this one out, but you can still vote.</p>
       ) : (
         <form onSubmit={submit} className="space-y-3">
           <label className="block space-y-1">
@@ -62,18 +62,18 @@ export default function WritingPhase({ state }: { state: GameState }) {
               className="w-full rounded-xl bg-slate-800 px-4 py-3 text-lg disabled:opacity-60"
             />
           </label>
-          {error && <p className="text-red-400">{error}</p>}
+          {error && <p role="alert" className="text-red-400">{error}</p>}
           <button
             type="submit"
             disabled={submitted || sending || !text.trim()}
             className="w-full rounded-xl bg-fuchsia-500 py-3 text-lg font-bold text-white disabled:opacity-50"
           >
-            {submitted ? "Submitted ✓" : sending ? "Sending…" : "Submit"}
+            {submitted ? <>Submitted <span aria-hidden="true">✓</span></> : sending ? "Sending…" : "Submit"}
           </button>
         </form>
       )}
 
-      {submitted && <p className="text-center text-slate-400">{waitingText}</p>}
+      {submitted && <p role="status" className="text-center text-slate-400">{waitingText}</p>}
     </div>
   );
 }

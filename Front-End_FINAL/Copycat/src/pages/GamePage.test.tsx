@@ -36,3 +36,17 @@ describe('GamePage leave button', () => {
     expect(game.leave).toHaveBeenCalled()
   })
 })
+
+describe('GamePage announcements', () => {
+  it('announces the phase and names the tab', () => {
+    renderGame('choosing')
+    expect(screen.getByText('Voting started for question 1. Pick your favorite answer.')).toHaveAttribute('role', 'status')
+    expect(document.title).toBe('Vote · Room ABCD · Copycat')
+  })
+
+  it('makes the room code the lobby heading', () => {
+    renderGame('lobby')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Room codeABCD')
+    expect(document.title).toBe('Lobby · Room ABCD · Copycat')
+  })
+})

@@ -113,7 +113,36 @@ Every required feature from the proposal is working, plus all the "should have" 
 | Rejoin after a refresh or a dropped connection | ✅ Done |
 | Games cut off by a server restart are marked **Incomplete** | ✅ Done |
 | Dark/light mode, QR code to join | ✅ Done |
+| Accessibility: WCAG 2.2 AA basics (see below) | ✅ Done |
 | Server tests (`node:test`) and frontend tests (Vitest + Testing Library) | ✅ Done |
+
+## Accessibility
+
+The app aims for **WCAG 2.2 level AA**.
+
+- **Screen readers:**
+  - Each page has its own tab title, e.g. `Decks · Copycat` or `Vote · Room ABCD · Copycat`.
+  - When the page or game phase changes, focus moves to the new heading, and a status message says what happened ("Voting started for question 2").
+  - The timer warns once when 10 seconds are left.
+  - Errors are announced and linked to their fields.
+  - The leaderboard reads as "Place 1, Ann, this round +2, total 5".
+- **Keyboard:**
+  - Everything works without a mouse, and every control shows a focus ring.
+  - A "Skip to content" link comes first.
+  - The confirm dialog keeps Tab inside it, closes with Escape, and returns focus to the button that opened it.
+  - The menu closes with Escape.
+- **Color:**
+  - All text meets 4.5:1 contrast in both dark and light mode.
+  - Nothing is shown by color alone: your picked answer also says "Your pick".
+  - The "reduce motion" system setting turns off transitions.
+- **Forms:** real labels, `autocomplete` hints for login, and hints that stay visible while you type.
+
+**How it was checked:**
+- [axe-core](https://github.com/dequelabs/axe-core) scans of every page and every game phase, in both themes, show no violations.
+- A keyboard-only run through the app.
+- Unit tests for the dialog, the timer warning, focus moves, the leaderboard labels and form errors.
+
+The 60-second writing timer can't be turned off. It's part of a live multiplayer round, which WCAG's real-time exception (2.2.1) covers. The player the question is about has no timer.
 
 ## Tech stack
 
