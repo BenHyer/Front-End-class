@@ -94,11 +94,27 @@ export default function DeckDetailsPage() {
         </div>
       )}
 
-      <ol className="list-decimal space-y-2 pl-6">
-        {deck.questions.map((q) => (
-          <li key={q.id}>{q.text}</li>
-        ))}
-      </ol>
+      <section className="space-y-3 pt-2">
+        <h2 className="text-xl font-bold">
+          Questions <span className="font-normal text-slate-400">({deck.questions.length})</span>
+        </h2>
+        <ol className="space-y-3">
+          {deck.questions.map((q, i) => (
+            <li key={q.id} className="flex items-start gap-3 rounded-2xl bg-slate-800 p-4">
+              {/* The <ol> already tells screen readers the number. */}
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fuchsia-500 text-sm font-bold text-white"
+              >
+                {i + 1}
+              </span>
+              <p className="pt-1 text-lg leading-snug">
+                <QuestionText text={q.text} />
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <ConfirmDialog
         open={confirming}
@@ -111,4 +127,18 @@ export default function DeckDetailsPage() {
       />
     </div>
   );
+}
+
+// Shows a question with each {player} placeholder as a small "player" tag,
+// since in a game it's replaced by the name of the player it's about.
+function QuestionText({ text }: { text: string }) {
+  const parts = text.split("{player}");
+  return parts.map((part, i) => (
+    <span key={i}>
+      {part}
+      {i < parts.length - 1 && (
+        <span className="rounded-md bg-fuchsia-500/20 px-1.5 font-semibold text-fuchsia-300">player</span>
+      )}
+    </span>
+  ));
 }

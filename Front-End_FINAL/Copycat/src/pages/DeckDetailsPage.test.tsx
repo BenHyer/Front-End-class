@@ -53,3 +53,17 @@ describe('DeckDetailsPage Duplicate', () => {
     expect(router.state.location.pathname).toBe('/decks/copy-1/edit')
   })
 })
+
+describe('DeckDetailsPage questions', () => {
+  it('lists the questions with a count and shows {player} as a tag', async () => {
+    loginAs(ADMIN, {
+      '/decks/d1': { ...deck(null), questions: [{ id: 'q1', text: "What is {player}'s pet?", order: 1 }, { id: 'q2', text: 'Q2?', order: 2 }] },
+    })
+    renderRoutes([{ path: '/decks/:deckId', element: <DeckDetailsPage /> }], '/decks/d1')
+    expect(await screen.findByRole('heading', { name: 'Questions (2)' })).toBeInTheDocument()
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent("What is player's pet?")
+    expect(items[0]).not.toHaveTextContent('{player}')
+  })
+})
